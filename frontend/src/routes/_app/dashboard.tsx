@@ -191,7 +191,7 @@ function PreviewDashboard({ me }: { me: Me }) {
               </span>
             </p>
             <p>
-              <b className="text-[color:var(--gold)]">Gap:</b>{" "}
+              <b className="text-[color:var(--gold-ink)]">Gap:</b>{" "}
               <span className="text-muted-foreground">
                 Success metric isn't defined precisely (no window or denominator).
               </span>

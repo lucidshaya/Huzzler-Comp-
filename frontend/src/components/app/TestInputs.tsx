@@ -25,28 +25,34 @@ export function ChoiceQuestions({
   return (
     <ol className="flex flex-col gap-5">
       {content.questions.map((q, i) => (
-        <li key={q.id} className="card-duo p-4">
+        <li key={q.id} className="card-duo p-5 sm:p-6">
           <fieldset>
-            <legend className="mb-3 font-display text-base font-bold">
-              <span className="mr-2 text-muted-foreground">{i + 1}.</span>
+            <legend className="mb-4 text-[17px] font-semibold leading-relaxed">
+              <span className="mr-2 font-display font-bold text-primary">{i + 1}.</span>
               {q.prompt}
             </legend>
-            <div className="grid gap-2">
-              {q.options.map((o) => {
+            <div className="grid gap-2.5">
+              {q.options.map((o, n) => {
                 const on = answers[q.id] === o.id;
                 return (
                   <label
                     key={o.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition-colors ${on ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3.5 text-base leading-relaxed transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary ${on ? "border-primary bg-primary/10" : "border-border hover:border-primary/50 hover:bg-muted/50"}`}
                   >
                     <input
                       type="radio"
                       name={q.id}
-                      className="h-4 w-4 accent-[color:var(--primary)]"
+                      className="sr-only"
                       checked={on}
                       onChange={() => onChange({ answers: { ...answers, [q.id]: o.id } })}
                     />
-                    <span className="font-semibold">{o.label}</span>
+                    <span
+                      aria-hidden
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                    >
+                      {String.fromCharCode(65 + n)}
+                    </span>
+                    <span>{o.label}</span>
                   </label>
                 );
               })}
@@ -163,7 +169,7 @@ export function SeededIssues({
             </span>
             <label className="flex shrink-0 items-center gap-2">
               <Flag
-                className={`h-4 w-4 ${cat ? "text-[color:var(--fire)]" : "text-muted-foreground"}`}
+                className={`h-4 w-4 ${cat ? "text-[color:var(--fire-ink)]" : "text-muted-foreground"}`}
               />
               <span className="sr-only">Problem category for {it.id}</span>
               <div className="w-48">

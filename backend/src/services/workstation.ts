@@ -40,8 +40,16 @@ export const RunInput = z.discriminatedUnion("action", [
 ]);
 export type RunInput = z.infer<typeof RunInput>;
 
-export type CanvasNode = { id: string; label: string; kind: "trigger" | "process" | "decision" | "database" | "output" };
-const NodeSchema = z.object({ id: z.string().max(40), label: z.string().max(80), kind: z.enum(["trigger", "process", "decision", "database", "output"]) });
+export type CanvasNode = { id: string; label: string; kind: "trigger" | "process" | "decision" | "database" | "output"; x?: number; y?: number; next?: string[] };
+const NodeSchema = z.object({
+  id: z.string().max(40),
+  label: z.string().max(80),
+  kind: z.enum(["trigger", "process", "decision", "database", "output"]),
+  // Where the step sits on the canvas and which steps it points to.
+  x: z.number().finite().optional(),
+  y: z.number().finite().optional(),
+  next: z.array(z.string().max(40)).max(40).optional(),
+});
 export const CanvasInput = z.object({ nodes: z.array(NodeSchema).max(40) });
 
 export type Context = { teamId: string | null; project: string; brief: string; tasks: string[]; roleId: string | null };

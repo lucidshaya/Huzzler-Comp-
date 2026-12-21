@@ -98,7 +98,7 @@ function TestsOverview() {
 
   if (!data?.attempt || !Array.isArray(data.tests) || (j.status === "TESTS_FAILED" && retakeOpen)) {
     return (
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div className="readable mx-auto flex w-full max-w-4xl flex-col gap-6">
         <PageHeader
           chip="Onboarding"
           title={j.status === "TESTS_FAILED" ? "Ready for your retake?" : "Your 5 onboarding tests"}
@@ -190,7 +190,7 @@ function TestsOverview() {
 
   const nextOpen = data.tests.find((t) => t.status === "not_started" || t.status === "in_progress");
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <div className="readable mx-auto flex w-full max-w-4xl flex-col gap-6">
       <PageHeader
         chip={`Attempt ${attemptLabel} of ${MAX_TEST_ATTEMPTS}`}
         title="Your onboarding tests"

@@ -293,7 +293,7 @@ function Stat({ value, label, tone }: { value?: number; label: string; tone?: "f
   return (
     <div className="rounded-lg border border-border bg-background/60 p-2">
       <div
-        className={`font-display font-bold ${tone === "fire" ? "text-[color:var(--fire)]" : "text-foreground"}`}
+        className={`font-display font-bold ${tone === "fire" ? "text-[color:var(--fire-ink)]" : "text-foreground"}`}
       >
         {value ?? "…"}
       </div>

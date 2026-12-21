@@ -106,7 +106,7 @@ function TaskPage() {
   const readOnly = me.journey.status === "LAPSED" || task.project.status !== "active";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="readable flex flex-col gap-6">
       <Link
         to="/workspace"
         className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-primary"
@@ -209,7 +209,7 @@ function TaskPage() {
                   )}
                   {d.grade.gaps && (
                     <p>
-                      <b className="text-[color:var(--gold)]">Gaps:</b>{" "}
+                      <b className="text-[color:var(--gold-ink)]">Gaps:</b>{" "}
                       <span className="text-muted-foreground">{d.grade.gaps}</span>
                     </p>
                   )}

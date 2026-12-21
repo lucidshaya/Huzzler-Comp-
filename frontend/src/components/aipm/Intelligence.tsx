@@ -260,8 +260,8 @@ export function GradingView() {
           </section>
           <section className="card-duo p-6">
             <div className="mb-4 flex items-center gap-2 font-display text-base font-bold">
-              <AlertTriangle className="h-4 w-4 text-[color:var(--gold)]" /> Grades the AI flagged (
-              {flagged.length})
+              <AlertTriangle className="h-4 w-4 text-[color:var(--gold-ink)]" /> Grades the AI
+              flagged ({flagged.length})
             </div>
             {flagged.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing flagged.</p>
@@ -328,7 +328,9 @@ export function GradingView() {
                       </summary>
                       <div className="mt-2 flex flex-col gap-2 text-sm">
                         <p>{r.summary}</p>
-                        {r.reason && <p className="text-xs text-[color:var(--gold)]">{r.reason}</p>}
+                        {r.reason && (
+                          <p className="text-xs text-[color:var(--gold-ink)]">{r.reason}</p>
+                        )}
                         <div className="grid gap-2 sm:grid-cols-2">
                           {(r.criteria ?? []).map((c: any) => (
                             <div key={c.name} className="rounded-lg bg-muted/50 p-2 text-xs">

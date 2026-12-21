@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import CodeMirror, { EditorView, keymap } from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { sql } from "@codemirror/lang-sql";
+import { Prec } from "@codemirror/state";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { indentWithTab } from "@codemirror/commands";
 import { vscodeDark, vscodeLight } from "@uiw/codemirror-theme-vscode";
@@ -9,7 +10,7 @@ import { parse } from "acorn";
 import { AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 
-export type Lang = "javascript" | "typescript" | "sql";
+export type Lang = "javascript" | "typescript" | "sql" | "text";
 type Problem = { line: number; col: number; severity: "error" | "warning"; message: string };
 
 const lineCol = (doc: string, pos: number) => {
@@ -105,21 +106,45 @@ export default function CodeEditor({
   language = "javascript",
   minHeight = "360px",
   label,
+  bare = false,
+  onRun,
 }: {
   value: string;
   onChange: (v: string) => void;
   language?: Lang;
   minHeight?: string;
   label?: string;
+  /** No frame or title bar: the surrounding IDE provides them. */
+  bare?: boolean;
+  /** Ctrl/⌘ + Enter. */
+  onRun?: () => void;
 }) {
+  const run = useRef(onRun);
+  run.current = onRun;
   const { theme } = useTheme();
   const [problems, setProblems] = useState<Problem[]>([]);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
 
   const extensions = useMemo(() => {
-    const check = language === "sql" ? lintSql : lintJs;
+    // acorn only reads plain JavaScript, so TypeScript gets no syntax squiggles (Run reports errors).
+    const check = language === "sql" ? lintSql : language === "javascript" ? lintJs : () => [];
     return [
-      language === "sql" ? sql() : javascript({ typescript: language === "typescript" }),
+      language === "sql"
+        ? sql()
+        : language === "text"
+          ? EditorView.lineWrapping
+          : javascript({ typescript: language === "typescript" }),
+      Prec.highest(
+        keymap.of([
+          {
+            key: "Mod-Enter",
+            run: () => {
+              run.current?.();
+              return Boolean(run.current);
+            },
+          },
+        ]),
+      ),
       lintGutter(),
       linter(
         (view) => {
@@ -138,7 +163,8 @@ export default function CodeEditor({
         }
       }),
       EditorView.theme({
-        "&": { fontSize: "14px" },
+        "&": { fontSize: "15px" },
+        ".cm-line": { lineHeight: "1.7" },
         ".cm-content": { fontFamily: "var(--font-mono)", padding: "12px 0" },
         ".cm-gutters": { fontFamily: "var(--font-mono)", border: "none" },
         ".cm-lintRange-error": {
@@ -157,26 +183,36 @@ export default function CodeEditor({
 
   const errors = problems.filter((p) => p.severity === "error").length;
   const warnings = problems.length - errors;
-  const langLabel =
-    language === "sql" ? "SQL (SQLite)" : language === "typescript" ? "TypeScript" : "JavaScript";
+  const langLabel = {
+    sql: "SQL (SQLite)",
+    typescript: "TypeScript",
+    javascript: "JavaScript",
+    text: "Plain text",
+  }[language];
 
   return (
     <div
-      className={`overflow-hidden rounded-xl border-2 transition-colors ${errors ? "border-red-500/60" : "border-border focus-within:border-primary"}`}
+      className={
+        bare
+          ? ""
+          : `overflow-hidden rounded-xl border-2 transition-colors ${errors ? "border-red-500/60" : "border-border focus-within:border-primary"}`
+      }
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/60 px-3 py-2 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="flex gap-1" aria-hidden>
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-          </span>
-          <span className="font-mono font-semibold">
-            {label ?? (language === "sql" ? "query.sql" : "solution.js")}
-          </span>
+      {!bare && (
+        <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/60 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="flex gap-1" aria-hidden>
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
+            </span>
+            <span className="font-mono font-semibold">
+              {label ?? (language === "sql" ? "query.sql" : "solution.js")}
+            </span>
+          </div>
+          <span className="font-semibold text-muted-foreground">{langLabel}</span>
         </div>
-        <span className="font-semibold text-muted-foreground">{langLabel}</span>
-      </div>
+      )}
       <CodeMirror
         value={value}
         onChange={onChange}

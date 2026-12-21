@@ -71,7 +71,7 @@ const tone = (s: number) =>
   s >= 75
     ? "border-[color:var(--brand-green)]/50 bg-[color:var(--brand-green)]/15 text-[color:var(--brand-green-deep)] dark:text-[color:var(--brand-green)]"
     : s >= 50
-      ? "border-[color:var(--gold)]/50 bg-[color:var(--gold)]/15 text-[color:var(--gold)]"
+      ? "border-[color:var(--gold)]/50 bg-[color:var(--gold)]/15 text-[color:var(--gold-ink)]"
       : "border-red-500/40 bg-red-500/10 text-red-500";
 
 const WIDTH_KEY = "hz-cv-preview-width";
@@ -476,7 +476,7 @@ function TailorPanel({
                   <button
                     key={k}
                     onClick={() => addSkill(k)}
-                    className="inline-flex items-center gap-1 rounded-full border border-dashed border-[color:var(--gold)]/60 px-2.5 py-1 text-xs font-semibold text-[color:var(--gold)] hover:bg-[color:var(--gold)]/10"
+                    className="inline-flex items-center gap-1 rounded-full border border-dashed border-[color:var(--gold)]/60 px-2.5 py-1 text-xs font-semibold text-[color:var(--gold-ink)] hover:bg-[color:var(--gold)]/10"
                   >
                     <Plus className="h-3 w-3" /> {k}
                   </button>
@@ -529,7 +529,7 @@ function TailorPanel({
           <div className="flex items-center gap-2 font-display text-lg font-bold">
             <Wand2 className="h-5 w-5 text-primary" /> Redraft with Huzzler AI
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--gold)]/40 bg-[color:var(--gold)]/10 px-2.5 py-1 text-xs font-bold text-[color:var(--gold)]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--gold)]/40 bg-[color:var(--gold)]/10 px-2.5 py-1 text-xs font-bold text-[color:var(--gold-ink)]">
             <Coins className="h-3.5 w-3.5" /> {state.cost} tokens · you have{" "}
             {fmtTokens(state.balance)}
           </span>

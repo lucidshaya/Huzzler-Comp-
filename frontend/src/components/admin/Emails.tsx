@@ -246,7 +246,7 @@ export function EmailsTab() {
               )}
             </div>
             {!configured && (
-              <p className="text-xs font-semibold text-[color:var(--gold)]">
+              <p className="text-xs font-semibold text-[color:var(--gold-ink)]">
                 Sending is disabled until email is set up (see the steps above). You can still write
                 and save drafts.
               </p>

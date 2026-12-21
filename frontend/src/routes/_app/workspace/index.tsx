@@ -163,7 +163,7 @@ function Workspace() {
   const briefFirst = myTasks.every((x) => x.status === "todo");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="readable flex flex-col gap-6">
       <PageHeader
         chip={`${t.team.persona.name} · Project ${w?.project?.level ?? t.team.current_level} of 5`}
         title={w?.project?.template.title ?? t.team.name}
@@ -502,7 +502,7 @@ function Standups({
                 </p>
                 {c.blockers && (
                   <p className="text-muted-foreground">
-                    <b className="text-[color:var(--fire)]">Blocked:</b> {c.blockers}
+                    <b className="text-[color:var(--fire-ink)]">Blocked:</b> {c.blockers}
                   </p>
                 )}
               </div>

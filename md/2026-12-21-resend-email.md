@@ -1,6 +1,6 @@
 # Email moved to Resend — 21 Dec 2026
 
-Branch `deploy-merge`, not committed. Type checks pass, 77 backend tests pass and the frontend builds.
+Committed on `deploy-merge` (`4d3f424`), pushed to `live/main` and deployed. Type checks pass, 77 backend tests pass and the frontend builds.
 One test email sent through the new code was accepted by Resend.
 
 ## What changed
@@ -11,16 +11,11 @@ One test email sent through the new code was accepted by Resend.
 - The sender is now `hello@huzzler.tech`. Replies and support still go to the Gmail inbox.
 - `EMAIL_FROM` in the local `backend/.env` was changed to match.
 
-## Before deploying
-1. Verify `huzzler.tech` in Resend and create an API key.
-2. On the huzzler-api Vercel project, set `RESEND_API_KEY` and `EMAIL_FROM=Huzzler <hello@huzzler.tech>`.
-3. In Supabase SMTP settings: `smtp.resend.com`, port 465, user `resend`, password = the API key.
-4. Deploy, then run `npm run seed` in `backend/` to update the help-bot answer.
-
-## Status later the same day
-- Done: domain verified; `RESEND_API_KEY` saved locally and on huzzler-api (Production), with `EMAIL_FROM`.
-- Left: switch Supabase SMTP, commit and deploy, run `npm run seed`.
-- Keep the `SMTP_*` variables on Vercel until the new code is live and sending.
+## Status
+- Done: domain verified, Vercel variables set, both projects deployed, help-bot answer updated directly.
+- Left: switch Supabase SMTP (`smtp.resend.com`, port 465, user `resend`, password = API key, sender `hello@huzzler.tech`).
+- Left: send a test from the live Admin → Emails page, then remove the `SMTP_*` variables on Vercel.
+- `npm run seed` is not needed. It overwrites test content, resets the admin password and doesn't update existing help-bot answers.
 
 ## Limit to know about
 The free plan allows 100 emails a day and 3,000 a month, including sign-up and password emails.

@@ -48,10 +48,10 @@
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.27 0.012 250);
 
-  /* Primary sky #00bfff */
-  --primary: oklch(0.76 0.15 233);
+  /* A deeper sky blue: readable as text on white, and with white text on it (4.5:1 or better). */
+  --primary: oklch(0.54 0.14 243);
   --primary-foreground: oklch(1 0 0);
-  --primary-shadow: oklch(0.58 0.15 235);
+  --primary-shadow: oklch(0.43 0.12 245);
 
   /* Accent softer sky */
   --accent: oklch(0.88 0.09 230);
@@ -60,18 +60,21 @@
   --secondary: oklch(0.97 0.005 250);
   --secondary-foreground: oklch(0.28 0.01 250);
   --muted: oklch(0.97 0.005 250);
-  --muted-foreground: oklch(0.47 0.012 250);
+  --muted-foreground: oklch(0.43 0.016 250);
 
   --cream: oklch(0.985 0.015 100);
   --gold: oklch(0.86 0.16 90);
   --sky: oklch(0.76 0.15 233);
   --fire: oklch(0.72 0.18 40);
+  /* Gold and orange are fills; use these when the colour is on text or thin icons. */
+  --gold-ink: oklch(0.5 0.105 70);
+  --fire-ink: oklch(0.53 0.17 38);
 
   --brand-green: oklch(0.74 0.22 135);
-  --brand-green-deep: oklch(0.55 0.18 138);
+  --brand-green-deep: oklch(0.48 0.15 140);
 
   --border: oklch(0.92 0.008 250);
-  --ring: oklch(0.76 0.15 233);
+  --ring: oklch(0.54 0.14 243);
 }
 
 @layer base {
@@ -147,6 +150,8 @@
   --muted-foreground: oklch(0.78 0.01 250);
   --border: oklch(0.34 0.012 250);
   --ring: oklch(0.78 0.15 233);
+  --gold-ink: oklch(0.86 0.14 90);
+  --fire-ink: oklch(0.78 0.15 45);
 }
 
 @layer components {
@@ -697,4 +702,32 @@
   .hz-tour-spot {
     transition: none;
   }
+}
+
+/* Reading-heavy screens (workspace, tasks, tests): bigger small print with more line spacing. */
+.readable .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+.readable .text-sm {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+.readable .text-\[10px\],
+.readable .text-\[11px\] {
+  font-size: 0.75rem;
+}
+
+/* Logic Canvas: connection dots big enough to grab. */
+.react-flow__handle {
+  width: 11px;
+  height: 11px;
+  background: var(--primary);
+  border: 2px solid var(--card);
+  z-index: 20;
+}
+
+/* Dark mode uses a pale blue, so buttons need dark text on it. */
+.dark .btn-duo {
+  color: var(--primary-foreground);
 }

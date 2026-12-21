@@ -132,7 +132,7 @@ function TestRunner() {
 
   if (submission.status === "not_started") {
     return (
-      <div className="mx-auto flex max-w-2xl flex-col gap-5">
+      <div className="readable mx-auto flex max-w-2xl flex-col gap-5">
         <Link
           to="/tests"
           className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-primary"
@@ -185,7 +185,7 @@ function TestRunner() {
 
   const c = test.content;
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+    <div className="readable mx-auto flex max-w-3xl flex-col gap-5">
       <div className="sticky top-[57px] z-10 -mx-4 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <div className="min-w-0">
           <div className="truncate font-display text-sm font-bold">
@@ -194,6 +194,8 @@ function TestRunner() {
           <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <Cloud className="h-3 w-3" />{" "}
             {savedAt ? `Saved ${new Date(savedAt).toLocaleTimeString()}` : "Autosaves every 15s"}
+            {(test.kind === "mcq" || test.kind === "sjt") &&
+              ` · ${Object.keys(answers.answers ?? {}).length} of ${(c.questions as unknown[]).length} answered`}
           </div>
         </div>
         {submission.deadline_at && (
@@ -205,9 +207,9 @@ function TestRunner() {
       </div>
 
       <div className="card-duo p-5">
-        <p className="text-sm">{c.instructions}</p>
+        <p className="text-base leading-relaxed">{c.instructions}</p>
         {c.brief && (
-          <div className="mt-4 whitespace-pre-wrap rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed">
+          <div className="mt-4 whitespace-pre-wrap rounded-xl border-l-4 border-primary bg-muted/50 p-4 text-[15px] leading-7">
             {c.brief}
           </div>
         )}

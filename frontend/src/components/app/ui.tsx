@@ -123,7 +123,7 @@ export function Pill({
   const cls = {
     muted: "bg-muted text-muted-foreground",
     primary: "bg-primary/15 text-primary",
-    gold: "bg-[color:var(--gold)]/15 text-[color:var(--gold)]",
+    gold: "bg-[color:var(--gold)]/15 text-[color:var(--gold-ink)]",
     green:
       "bg-[color:var(--brand-green)]/15 text-[color:var(--brand-green-deep)] dark:text-[color:var(--brand-green)]",
     red: "bg-red-500/15 text-red-500",
@@ -213,7 +213,7 @@ export function Countdown({ to, onExpire }: { to: string; onExpire?: () => void 
   const ss = String(s % 60).padStart(2, "0");
   return (
     <span
-      className={`font-mono font-bold tabular-nums ${s < 300 ? "text-[color:var(--fire)]" : ""}`}
+      className={`font-mono font-bold tabular-nums ${s < 300 ? "text-[color:var(--fire-ink)]" : ""}`}
     >
       {mm}:{ss}
     </span>

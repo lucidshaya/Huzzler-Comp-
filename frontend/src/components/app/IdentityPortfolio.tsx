@@ -92,7 +92,7 @@ export function IdentityPortfolio({ data, preview }: { data: Identity; preview?:
               b.rarity === "Epic"
                 ? "bg-[#58cc02]/15 text-[#58cc02]"
                 : b.rarity === "Rare"
-                  ? "bg-[color:var(--gold)]/15 text-[color:var(--gold)]"
+                  ? "bg-[color:var(--gold)]/15 text-[color:var(--gold-ink)]"
                   : "bg-muted text-muted-foreground";
             return (
               <div
@@ -106,7 +106,7 @@ export function IdentityPortfolio({ data, preview }: { data: Identity; preview?:
                     >
                       {b.unlocked ? (
                         b.category === "Streak" ? (
-                          <Flame className="h-5 w-5 text-[color:var(--fire)]" />
+                          <Flame className="h-5 w-5 text-[color:var(--fire-ink)]" />
                         ) : (
                           <Trophy className="h-5 w-5" />
                         )

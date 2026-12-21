@@ -95,7 +95,7 @@ export function Kpi({
       <div className="mt-1 font-display text-2xl font-bold tabular-nums">{value}</div>
       {sub && (
         <div
-          className={`text-xs ${alert ? "font-bold text-[color:var(--fire)]" : "text-muted-foreground"}`}
+          className={`text-xs ${alert ? "font-bold text-[color:var(--fire-ink)]" : "text-muted-foreground"}`}
         >
           {alert ? "⚠ " : ""}
           {sub}

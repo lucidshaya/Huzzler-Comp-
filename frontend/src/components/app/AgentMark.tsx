@@ -16,7 +16,7 @@ export function AgentMark({ size = 40, animated = false }: { size?: number; anim
             aria-hidden
           />
           <Sparkles
-            className="pointer-events-none absolute -right-1 -top-1 h-4 w-4 text-[color:var(--gold)] animate-sparkle"
+            className="pointer-events-none absolute -right-1 -top-1 h-4 w-4 text-[color:var(--gold-ink)] animate-sparkle"
             aria-hidden
           />
           <Sparkles

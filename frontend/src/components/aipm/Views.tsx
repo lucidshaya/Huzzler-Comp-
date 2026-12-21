@@ -557,7 +557,7 @@ export function TalentView({ onNext }: { onNext: () => void }) {
                   className={
                     s.have >= s.need
                       ? "font-bold text-primary"
-                      : "font-bold text-[color:var(--gold)]"
+                      : "font-bold text-[color:var(--gold-ink)]"
                   }
                 >
                   {Math.min(s.have, s.need)}/{s.need}
@@ -620,7 +620,7 @@ export function TalentView({ onNext }: { onNext: () => void }) {
                         </div>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${days >= 3 ? "bg-[color:var(--gold)]/15 text-[color:var(--gold)]" : "bg-primary/15 text-primary"}`}
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${days >= 3 ? "bg-[color:var(--gold)]/15 text-[color:var(--gold-ink)]" : "bg-primary/15 text-primary"}`}
                       >
                         {days === 0 ? "today" : `${days}d waiting`}
                       </span>
@@ -843,14 +843,14 @@ export function BoardView() {
                             </span>
                             {t.due_at && (
                               <span
-                                className={`flex shrink-0 items-center gap-1 ${t.overdue ? "font-bold text-[color:var(--fire)]" : ""}`}
+                                className={`flex shrink-0 items-center gap-1 ${t.overdue ? "font-bold text-[color:var(--fire-ink)]" : ""}`}
                               >
                                 <Clock className="h-3 w-3" /> {fmtDate(t.due_at)}
                               </span>
                             )}
                           </div>
                           {t.blocker && (
-                            <div className="mt-2.5 rounded-lg border border-[color:var(--fire)]/30 bg-[color:var(--fire)]/10 p-2 text-[11px] text-[color:var(--fire)]">
+                            <div className="mt-2.5 rounded-lg border border-[color:var(--fire)]/30 bg-[color:var(--fire)]/10 p-2 text-[11px] text-[color:var(--fire-ink)]">
                               <div className="flex items-center gap-1 font-bold">
                                 <AlertTriangle className="h-3.5 w-3.5" /> Stand-up blocker
                               </div>
@@ -1021,7 +1021,7 @@ export function ReportsView() {
                       <b className="text-foreground">{s.tasks_done}</b>/{s.tasks_total} tasks done
                     </span>
                     {s.blocked > 0 && (
-                      <span className="font-semibold text-[color:var(--fire)]">
+                      <span className="font-semibold text-[color:var(--fire-ink)]">
                         {s.blocked} blocked
                       </span>
                     )}

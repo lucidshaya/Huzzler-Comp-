@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- tool outputs are JSON shaped per tool */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight,
   BarChart3,
   BookOpen,
   Code2,
@@ -11,36 +10,33 @@ import {
   Database,
   Mic,
   Palette,
-  Plus,
   Send,
   Sparkles,
-  Terminal,
-  Trash2,
   Wand2,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { useMe } from "@/lib/journey";
 import { fmtTokens, type TokenPrice } from "@/lib/tokens";
 import { ErrorNote } from "./Feedback";
 import { ButtonSpinner } from "./Loader";
 import { hzToast } from "./Toast";
 import { TokenTopUp } from "./TokenTopUp";
 import { Pill } from "./ui";
+import type { CanvasNode } from "./LogicCanvas";
+
+const Ide = lazy(() => import("./Ide"));
+const LogicCanvas = lazy(() => import("./LogicCanvas"));
 
 // Workstation (Frontend design): Code Sandbox, Logic Canvas, Data Forge and Voice Studio. Every AI
 // run is charged in tokens by the API; results are saved to your activity.
 
-type Node = {
-  id: string;
-  label: string;
-  kind: "trigger" | "process" | "decision" | "database" | "output";
-};
 type State = {
   balance: number;
   prices: TokenPrice[];
   ai_enabled: boolean;
-  canvas: Node[];
+  canvas: CanvasNode[];
   runs: Array<{
     id: string;
     action: string;
@@ -244,7 +240,7 @@ export function Workstation() {
         <CodeSandbox price={price} context={data.context} onTopUp={() => setTopUp(true)} />
       )}
       {data && tool === "canvas" && (
-        <LogicCanvas price={price} nodes={data.canvas} onTopUp={() => setTopUp(true)} />
+        <CanvasTool price={price} nodes={data.canvas} onTopUp={() => setTopUp(true)} />
       )}
       {data && tool === "dataforge" && <DataForge price={price} onTopUp={() => setTopUp(true)} />}
       {data && tool === "voice" && <VoiceStudio price={price} onTopUp={() => setTopUp(true)} />}
@@ -271,11 +267,7 @@ function useToolRun(onTopUp: () => void) {
 }
 
 function CodeSandbox({ price, context, onTopUp }: ToolProps & { context: State["context"] }) {
-  const [filename, setFilename] = useState("src/feature.ts");
-  const [code, setCode] = useState(
-    `// ${context.tasks[0] ?? context.project}\n// Write your code here, then ask for an autocomplete.\n\nexport function main() {\n  \n}\n`,
-  );
-  const [log, setLog] = useState<string[]>(["$ ready"]);
+  const { data: me } = useMe();
   const [url, setUrl] = useState("https://paystack.com/docs/api/transaction/");
   const [docs, setDocs] = useState<{
     summary: string;
@@ -284,90 +276,62 @@ function CodeSandbox({ price, context, onTopUp }: ToolProps & { context: State["
   const auto = useToolRun(onTopUp);
   const read = useToolRun(onTopUp);
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      <div className="card-duo flex flex-col overflow-hidden lg:col-span-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <Terminal className="h-4 w-4 shrink-0 text-primary" />
-            <input
-              value={filename}
-              onChange={(e) => setFilename(e.target.value)}
-              aria-label="File name"
-              className="min-w-0 bg-transparent font-mono text-xs font-bold outline-none"
-            />
-          </div>
-          <button
-            type="button"
-            disabled={auto.isPending}
-            onClick={() =>
-              auto.mutate(
-                { action: "code_autocomplete", code, filename },
-                {
-                  onSuccess: (r) => {
-                    setCode((c) => c + r.output.insert);
-                    setLog((l) => [...l, `⚡ ${r.output.note}`]);
-                  },
-                },
-              )
+    <div className="flex flex-col gap-5">
+      <Suspense fallback={<div className="skeleton h-[640px] rounded-2xl" />}>
+        {me && (
+          <Ide
+            storageKey={`hz-ide:${me.user.id}`}
+            task={context.tasks[0] ?? context.project}
+            price={price("code_autocomplete")}
+            completing={auto.isPending}
+            onAutocomplete={(code, filename) =>
+              auto
+                .mutateAsync({ action: "code_autocomplete", code, filename })
+                .then((r) => r.output)
+                .catch(() => null)
             }
-            className="btn-duo !py-1.5 !px-3.5 text-xs"
-          >
-            {auto.isPending ? <ButtonSpinner /> : <Sparkles className="h-3.5 w-3.5" />} Autocomplete
-            ({price("code_autocomplete")})
-          </button>
-        </div>
-        <textarea
-          rows={14}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          spellCheck={false}
-          aria-label="Code editor"
-          className="w-full flex-1 bg-background p-4 font-mono text-xs leading-relaxed text-foreground outline-none"
-        />
-        <div className="max-h-32 overflow-y-auto border-t border-border bg-muted/30 p-3 font-mono text-[11px]">
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            Console
-          </div>
-          {log.map((l, i) => (
-            <div key={i}>{l}</div>
-          ))}
-        </div>
-      </div>
-      <div className="card-duo flex flex-col gap-4 p-5 lg:col-span-4">
+          />
+        )}
+      </Suspense>
+      <div className="card-duo flex flex-col gap-4 p-5">
         <div className="flex items-center gap-3">
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary ring-2 ring-primary/25">
             <BookOpen className="h-4 w-4" />
           </div>
           <div>
             <div className="font-display text-sm font-bold">API docs reader</div>
-            <div className="text-xs text-muted-foreground">Endpoints and types from a docs URL</div>
+            <div className="text-[13px] text-muted-foreground">
+              Endpoints and types from a docs URL
+            </div>
           </div>
         </div>
-        <input
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          aria-label="Documentation URL"
-          className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs outline-none focus:border-primary"
-        />
-        <button
-          type="button"
-          disabled={read.isPending}
-          onClick={() =>
-            read.mutate({ action: "docs_extract", url }, { onSuccess: (r) => setDocs(r.output) })
-          }
-          className="btn-duo-outline !py-2 !px-3 text-xs"
-        >
-          {read.isPending ? <ButtonSpinner /> : <Wand2 className="h-3.5 w-3.5" />} Extract (
-          {price("docs_extract")})
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            aria-label="Documentation URL"
+            className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            disabled={read.isPending}
+            onClick={() =>
+              read.mutate({ action: "docs_extract", url }, { onSuccess: (r) => setDocs(r.output) })
+            }
+            className="btn-duo-outline !px-4 !py-2 text-xs"
+          >
+            {read.isPending ? <ButtonSpinner /> : <Wand2 className="h-3.5 w-3.5" />} Extract (
+            {price("docs_extract")})
+          </button>
+        </div>
         {docs && (
-          <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-relaxed">
-            <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+          <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm leading-relaxed">
+            <div className="mb-1 text-xs font-bold uppercase tracking-wider text-primary">
               Summary
             </div>
             {docs.summary}
             {docs.endpoints.length > 0 && (
-              <ul className="mt-2 flex flex-col gap-1">
+              <ul className="mt-3 flex flex-col gap-1.5">
                 {docs.endpoints.map((e) => (
                   <li key={e.method + e.path}>
                     <code className="font-bold">
@@ -385,109 +349,32 @@ function CodeSandbox({ price, context, onTopUp }: ToolProps & { context: State["
   );
 }
 
-const KIND_TONE: Record<Node["kind"], string> = {
-  trigger: "bg-primary/15 text-primary",
-  process: "bg-muted text-foreground",
-  decision: "bg-[color:var(--gold)]/15 text-[color:var(--gold)]",
-  database:
-    "bg-[color:var(--brand-green)]/15 text-[color:var(--brand-green-deep)] dark:text-[color:var(--brand-green)]",
-  output: "bg-primary/15 text-primary",
-};
-
-function LogicCanvas({ price, nodes: initial, onTopUp }: ToolProps & { nodes: Node[] }) {
+function CanvasTool({ price, nodes, onTopUp }: ToolProps & { nodes: CanvasNode[] }) {
   const qc = useQueryClient();
-  const [nodes, setNodes] = useState(initial);
-  const [prompt, setPrompt] = useState("");
   const add = useToolRun(onTopUp);
+  const keep = (next: CanvasNode[]) =>
+    qc.setQueryData<State>(["workstation"], (s) => (s ? { ...s, canvas: next } : s));
   const save = useMutation({
-    mutationFn: (next: Node[]) =>
+    mutationFn: (next: CanvasNode[]) =>
       api("/workstation/canvas", { method: "PUT", body: { nodes: next } }),
-    onSuccess: (_d, next) =>
-      qc.setQueryData<State>(["workstation"], (s) => (s ? { ...s, canvas: next } : s)),
+    onMutate: keep,
     onError: hzToast.fromError,
   });
   return (
-    <div className="card-duo flex flex-col gap-5 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="font-display text-base font-bold">Logic Canvas</div>
-          <p className="text-xs text-muted-foreground">
-            Describe a step and it's added to your diagram. Saved automatically.
-          </p>
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (prompt.trim().length < 3) return;
-            add.mutate(
-              { action: "logic_canvas", prompt },
-              {
-                onSuccess: (r) => {
-                  setNodes(r.output.nodes);
-                  qc.setQueryData<State>(["workstation"], (s) =>
-                    s ? { ...s, canvas: r.output.nodes } : s,
-                  );
-                  setPrompt("");
-                },
-              },
-            );
-          }}
-          className="flex w-full max-w-lg items-center gap-2.5"
-        >
-          <input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            maxLength={200}
-            aria-label="Describe a flowchart step"
-            placeholder="If the payment webhook times out after 5s…"
-            className="min-w-0 flex-1 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs outline-none focus:border-primary"
-          />
-          <button
-            disabled={add.isPending || prompt.trim().length < 3}
-            className="btn-duo shrink-0 !py-2.5 !px-4 text-xs disabled:opacity-50"
-          >
-            {add.isPending ? <ButtonSpinner /> : <Plus className="h-3.5 w-3.5" />} Add node (
-            {price("logic_canvas")})
-          </button>
-        </form>
-      </div>
-      <div className="min-h-[220px] overflow-x-auto rounded-2xl border border-border bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:18px_18px] p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          {nodes.map((n, i) => (
-            <div key={n.id} className="flex items-center gap-3">
-              <div className="group relative min-w-[170px] rounded-2xl border-2 border-primary/40 bg-card p-3.5 shadow-md">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${KIND_TONE[n.kind]}`}
-                  >
-                    {n.kind}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${n.label}`}
-                    onClick={() => {
-                      const next = nodes.filter((x) => x.id !== n.id);
-                      setNodes(next);
-                      save.mutate(next);
-                    }}
-                    className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 focus:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <div className="mt-2 font-display text-xs font-bold leading-snug">{n.label}</div>
-              </div>
-              {i < nodes.length - 1 && <ArrowRight className="h-5 w-5 shrink-0 text-primary" />}
-            </div>
-          ))}
-          {nodes.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              Empty canvas. Describe your first step above.
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+    <Suspense fallback={<div className="skeleton h-[640px] rounded-2xl" />}>
+      <LogicCanvas
+        initial={nodes}
+        price={price("logic_canvas")}
+        asking={add.isPending}
+        onSave={save.mutate}
+        onAsk={(prompt) =>
+          add
+            .mutateAsync({ action: "logic_canvas", prompt })
+            .then((r) => r.output.node as CanvasNode)
+            .catch(() => null)
+        }
+      />
+    </Suspense>
   );
 }
 
@@ -626,7 +513,7 @@ function VoiceStudio({ price, onTopUp }: ToolProps) {
       <div className="card-duo flex flex-col gap-4 p-5 lg:col-span-6">
         <div className="flex items-center gap-3">
           <div
-            className={`grid h-10 w-10 place-items-center rounded-xl ${listening ? "animate-pulse bg-[color:var(--fire)]/15 text-[color:var(--fire)]" : "bg-primary/10 text-primary"}`}
+            className={`grid h-10 w-10 place-items-center rounded-xl ${listening ? "animate-pulse bg-[color:var(--fire)]/15 text-[color:var(--fire-ink)]" : "bg-primary/10 text-primary"}`}
           >
             <Mic className="h-5 w-5" />
           </div>
@@ -676,7 +563,7 @@ function VoiceStudio({ price, onTopUp }: ToolProps) {
             {(
               [
                 ["✓ Shipped", digest.shipped, "text-primary"],
-                ["→ Next up", digest.today, "text-[color:var(--gold)]"],
+                ["→ Next up", digest.today, "text-[color:var(--gold-ink)]"],
                 ["⚡ Blockers", digest.blockers, "text-muted-foreground"],
               ] as const
             ).map(([label, text, cls]) => (

@@ -195,7 +195,7 @@ function TestResult({ t }: { t: ResultsData["tests"][number] }) {
                 )}
                 {g.gaps && (
                   <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-[color:var(--gold)]">
+                    <div className="text-xs font-bold uppercase tracking-wider text-[color:var(--gold-ink)]">
                       Gaps
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{g.gaps}</p>

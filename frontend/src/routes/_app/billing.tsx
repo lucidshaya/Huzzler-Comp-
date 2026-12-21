@@ -107,7 +107,7 @@ function Billing() {
             {fmtDate(data.subscription?.next_payment_date ?? data.access_expires_at)}
           </div>
           {data.grace_until && (
-            <div className="mt-1 text-xs font-semibold text-[color:var(--fire)]">
+            <div className="mt-1 text-xs font-semibold text-[color:var(--fire-ink)]">
               Grace period ends {fmtDate(data.grace_until)}
             </div>
           )}
