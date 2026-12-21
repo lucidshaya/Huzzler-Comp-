@@ -12,7 +12,7 @@ import { formatAvailability, parseAvailability, type Slot } from "../domain/avai
 import { standinReadyAt } from "../domain/standins.js";
 import { PROJECT_INTRO, STANDUP_SUMMARY, NUDGE_OVERDUE } from "../content/templates.js";
 import { projectGuide } from "../content/projectGuide.js";
-import { checklistsEnabled, progressOf, type Checklist } from "./checklists.js";
+import { checklistsEnabled, progressOf, stepsFor, type Checklist } from "./checklists.js";
 import { transition, getJourney } from "./journey.js";
 import { postSystemMessage, removeMember, assertTeamMember, ensureSeated } from "./teams.js";
 import { gradeSubjectWithAi } from "./aiGrading.js";
@@ -236,7 +236,7 @@ export async function getTaskDetail(userId: string, taskId: string) {
   const { data: grades } = ids.length ? await db.from("grades").select("id, subject_id, score, criteria, strengths, gaps, next_steps, feedback").in("subject_id", ids).eq("is_final", true) : { data: [] };
   const listsOn = await checklistsEnabled();
   if (task.assignee_id && task.checklist === null && listsOn) await enqueue("task_checklists", { instanceId: task.project_instance_id }, { jobId: `checklists-${task.project_instance_id}` });
-  return { task, hints, checklist: (task.checklist as Checklist | null | undefined) ?? null, checklistsOn: listsOn, mentorOpen: unlocked.size >= HINTS_PER_TASK, deliverables: (deliverables ?? []).map((d) => ({ ...d, grade: (grades ?? []).find((g) => g.subject_id === d.id) ?? null })) };
+  return { task, hints, checklist: (task.checklist as Checklist | null | undefined) ?? null, checklistsOn: listsOn, steps: task.checklist ? null : await stepsFor(task), mentorOpen: unlocked.size >= HINTS_PER_TASK, deliverables: (deliverables ?? []).map((d) => ({ ...d, grade: (grades ?? []).find((g) => g.subject_id === d.id) ?? null })) };
 }
 
 /** Tells real people their task can start, once the last piece of work it waited on is in. */

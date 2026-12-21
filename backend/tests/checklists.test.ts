@@ -24,4 +24,28 @@ describe("task checklists without AI", () => {
     expect(steps.map((s) => s.id)).toEqual(["share", "submit"]);
     expect(steps[0].text).toContain("Software Engineer, UI/UX Designer");
   });
+
+  it("has written steps for every standard task, short enough to act on", async () => {
+    const { TASK_STEPS } = await import("../src/content/taskSteps.js");
+    const { buildProjectTemplates } = await import("../src/content/bank/projects.js");
+    const { writtenSteps } = await import("../src/services/checklists.js");
+    const tasks = buildProjectTemplates().flatMap((t) => t.role_tasks);
+    for (const t of tasks) {
+      const steps = writtenSteps({ template_task_key: t.key, title: t.title }, [])!;
+      expect(steps.length, t.key).toBeGreaterThanOrEqual(4);
+      for (const s of steps) {
+        expect(s.text.length, `${t.key}: ${s.text}`).toBeLessThanOrEqual(70);
+        expect(`${s.text}${s.detail}`).not.toMatch(/[{}]/);
+      }
+    }
+    expect(Object.keys(TASK_STEPS).sort()).toEqual([...new Set(tasks.map((t) => t.key))].sort());
+  });
+
+  it("names the branch and switch after the squad's own task", async () => {
+    const { writtenSteps } = await import("../src/services/checklists.js");
+    const text = JSON.stringify(writtenSteps({ template_task_key: "swe_slice", title: "Build a referral programme for parents" }, [{ title: "Design a referral programme for parents" }]));
+    expect(text).toContain("feat/referral-programme");
+    expect(text).toContain("referral_programme_enabled");
+    expect(text).toContain("Read \\\"Design a referral programme for parents");
+  });
 });

@@ -4,10 +4,11 @@ import { logger } from "../lib/logger.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { callStructured, AiBudgetError, AiOutputError, AiUnavailableError } from "../ai/aiClient.js";
 import { ROLE_GUIDES } from "../content/bank/guides.js";
+import { subjectSlug, TASK_STEPS } from "../content/taskSteps.js";
 import { roleNames } from "./teams.js";
 
-// Step-by-step checklists on squad tasks. The AI turns each task into 3–6 concrete steps for that
-// role and project; code adds the hand-off and submit steps so every list ends the same way. With no
+// Step-by-step checklists on squad tasks. Standard tasks use the written steps in
+// content/taskSteps.ts; for other tasks (added from meetings) the AI writes 3–6 steps. Code adds the hand-off and submit steps so every list ends the same way. With no
 // AI the task gets a standard list. The assignee ticks steps off on the task page; the Board shows
 // progress. Stored in team_tasks.checklist (migration 20261029000004).
 
@@ -37,6 +38,7 @@ type TaskRow = {
   role_id: string;
   title: string;
   description: string;
+  template_task_key?: string | null;
   depends_on: string[] | null;
   assignee_id: string | null;
   checklist?: Checklist | null;
@@ -57,11 +59,11 @@ export function closingSteps(feeds: Array<{ title: string; role_id: string }>, n
   const out: ChecklistStep[] = [];
   if (feeds.length) {
     const who = [...new Set(feeds.map((f) => names.get(f.role_id) ?? f.role_id))].join(", ");
-    out.push({ id: "share", text: `Post it in Squad chat and @mention the ${who} who need it`, detail: `They start ${feeds.map((f) => `"${f.title}"`).join(", ")} from your work. Ask them to reply with questions.` });
+    out.push({ id: "share", text: `Share it in Squad chat with the ${who}`, detail: `They need it to start ${feeds.map((f) => `"${f.title}"`).join(", ")}. Ask if anything is unclear.` });
   } else {
-    out.push({ id: "share", text: "Share a short update in Squad chat so the team knows it's ready", detail: "One or two lines and the link. Ask the PM if anything should change." });
+    out.push({ id: "share", text: "Share it in Squad chat", detail: "One or two lines and the link, so the squad knows it's ready." });
   }
-  out.push({ id: "submit", text: "Submit it on this task with your link and a short summary", detail: "Check the link opens for anyone, then write 2–4 sentences in \"What did you do?\". You can submit once." });
+  out.push({ id: "submit", text: "Hand it in below", detail: "Add your link or files, and write 2 to 4 sentences on what you did. Check the link opens for anyone first: you can only hand it in once." });
   return out;
 }
 
@@ -74,6 +76,25 @@ export function libraryChecklist(task: TaskRow, upstream: Array<{ title: string 
     { id: `s${steps.length + 3}`, text: "Check it against your role's quality bar and fix the gaps", detail: "Use the hints and the mentor if you're stuck, and ask a teammate to look over it." },
   );
   return steps;
+}
+
+/** The written steps for a standard task, starting from the teammate's work when there is any. */
+export function writtenSteps(task: Pick<TaskRow, "template_task_key" | "title">, upstream: Array<{ title: string }>): ChecklistStep[] | null {
+  const steps = TASK_STEPS[task.template_task_key ?? ""];
+  if (!steps) return null;
+  const all: Array<[string, string]> = upstream.length ? [[`Read ${upstream.map((u) => `"${u.title}"`).join(" and ")}`, "Your work starts from this. Not ready yet? You can still read the brief and plan. Ask about anything unclear in Squad chat."], ...steps] : steps;
+  const slug = subjectSlug(task.title);
+  const fill = (s: string) => s.replaceAll("{slug}", slug).replaceAll("{slug_}", slug.replaceAll("-", "_"));
+  return all.map(([text, detail], i) => ({ id: `s${i + 1}`, text: fill(text), detail: fill(detail) }));
+}
+
+/** Every step for one task, for showing in "What to do" when no saved checklist exists. */
+export async function stepsFor(task: TaskRow): Promise<ChecklistStep[]> {
+  const [{ data }, names] = await Promise.all([db.from("team_tasks").select("id, title, role_id, depends_on").eq("project_instance_id", task.project_instance_id), roleNames()]);
+  const all = data ?? [];
+  const upstream = all.filter((x) => (task.depends_on ?? []).includes(x.id));
+  const feeds = all.filter((x) => ((x.depends_on ?? []) as string[]).includes(task.id));
+  return [...(writtenSteps(task, upstream) ?? libraryChecklist(task, upstream)), ...closingSteps(feeds, names)];
 }
 
 async function aiChecklist(task: TaskRow, ctx: { level: number; projectTitle: string; brief: string; upstream: Array<{ title: string; role_id: string }> }, roleName: string): Promise<ChecklistStep[]> {
@@ -100,7 +121,7 @@ export async function generateChecklists(instanceId: string) {
   if (!(await checklistsEnabled())) return 0;
   const { data: pi } = await db.from("project_instances").select("level, template:template_id(title, brief)").eq("id", instanceId).single();
   if (!pi) return 0;
-  const { data: tasks } = await db.from("team_tasks").select("id, project_instance_id, role_id, title, description, depends_on, assignee_id, checklist").eq("project_instance_id", instanceId).order("sort_order");
+  const { data: tasks } = await db.from("team_tasks").select("id, project_instance_id, role_id, title, description, template_task_key, depends_on, assignee_id, checklist").eq("project_instance_id", instanceId).order("sort_order");
   const all = (tasks ?? []) as TaskRow[];
   const names = await roleNames();
   let made = 0;
@@ -109,9 +130,9 @@ export async function generateChecklists(instanceId: string) {
     if (t.checklist?.steps?.length || !t.assignee_id) continue;
     const upstream = all.filter((x) => (t.depends_on ?? []).includes(x.id));
     const feeds = all.filter((x) => (x.depends_on ?? []).includes(t.id));
-    let steps: ChecklistStep[] | null = null;
+    let steps: ChecklistStep[] | null = writtenSteps(t, upstream);
     let source: Checklist["source"] = "library";
-    if (!aiOff) {
+    if (!steps && !aiOff) {
       try {
         steps = await aiChecklist(t, { level: pi.level, projectTitle: (pi as any).template?.title ?? "", brief: (pi as any).template?.brief ?? "", upstream }, names.get(t.role_id) ?? t.role_id);
         source = "ai";

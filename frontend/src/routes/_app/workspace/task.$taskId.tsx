@@ -22,7 +22,7 @@ import {
 import { Appeal } from "@/components/app/Appeal";
 import { HzSelect } from "@/components/app/HzSelect";
 import { DetailSkeleton } from "@/components/app/Skeleton";
-import { TaskChecklist, type Checklist } from "@/components/app/TaskChecklist";
+import { TaskSteps, type Checklist, type Step } from "@/components/app/TaskChecklist";
 
 export const Route = createFileRoute("/_app/workspace/task/$taskId")({
   head: () => ({ meta: [{ title: "Task · Huzzler" }] }),
@@ -43,6 +43,8 @@ type Detail = {
   hints: Array<{ index: number; text?: string; locked?: boolean }>;
   checklist: Checklist | null;
   checklistsOn?: boolean;
+  /** Written steps, when the task has no saved checklist. */
+  steps?: Step[] | null;
   mentorOpen: boolean;
   deliverables: Array<{
     id: string;
@@ -154,14 +156,17 @@ function TaskPage() {
           <Card>
             <CardTitle>What to do</CardTitle>
             <p className="whitespace-pre-wrap text-[17px] leading-relaxed">{task.description}</p>
+            {task.assignee_id && (
+              <TaskSteps
+                key={taskId}
+                taskId={taskId}
+                checklist={data.checklist}
+                steps={data.steps ?? null}
+                editable={mine && !readOnly}
+                handedIn={task.status === "done" || task.status === "review"}
+              />
+            )}
           </Card>
-          {data.checklistsOn && task.assignee_id && (
-            <TaskChecklist
-              taskId={taskId}
-              checklist={data.checklist}
-              editable={mine && !readOnly}
-            />
-          )}
           {mine && !readOnly && task.status !== "done" && <SubmitDeliverable taskId={taskId} />}
           {data.deliverables.map((d) => (
             <Card key={d.id}>
