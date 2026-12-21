@@ -5,7 +5,7 @@ import { ButtonSpinner } from "@/components/app/Loader";
 import { z } from "zod";
 import { supabase } from "@/lib/supabase";
 import { safeNext } from "@/lib/api";
-import { absolute } from "@/lib/site";
+import { absolute, SENDER_EMAIL } from "@/lib/site";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({
@@ -478,7 +478,7 @@ function CheckInbox({ email, onBack }: { email: string; onBack: () => void }) {
         <h1 className="mt-6 font-display text-3xl font-bold tracking-tight">Check your inbox</h1>
         <p className="mt-3 text-white/70">
           We sent a verification link to <b className="text-white">{email}</b>. Click it to activate
-          your account — it comes from <b className="text-white">fourtechonoliges@gmail.com</b>.
+          your account — it comes from <b className="text-white">{SENDER_EMAIL}</b>.
         </p>
         <ul className="mx-auto mt-6 max-w-sm space-y-2 text-left text-sm text-white/60">
           <li>• Not there? Check your Spam or Promotions folder.</li>
@@ -491,7 +491,7 @@ function CheckInbox({ email, onBack }: { email: string; onBack: () => void }) {
         )}
         <div className="mt-8 flex flex-col gap-3">
           <a
-            href={`https://mail.google.com/mail/u/0/#search/from%3Afourtechonoliges%40gmail.com`}
+            href={`https://mail.google.com/mail/u/0/#search/from%3A${encodeURIComponent(SENDER_EMAIL)}`}
             target="_blank"
             rel="noreferrer"
             className="btn-duo"

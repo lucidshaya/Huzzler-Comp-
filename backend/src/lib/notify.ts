@@ -1,4 +1,3 @@
-import nodemailer, { type Transporter } from "nodemailer";
 import { waitUntil } from "@vercel/functions";
 import { db } from "./supabase.js";
 import { env } from "../config/env.js";
@@ -47,57 +46,58 @@ ${cta ? `<p style="margin:24px 0 0"><a href="${escapeHtml(cta.url)}" style="disp
 </table></td></tr></table></body></html>`;
 }
 
-let transporter: Transporter | null = null;
-export const smtpReady = () => Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS);
-function smtp(): Transporter {
-  transporter ??= nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
-    secure: env.SMTP_PORT === 465,
-    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
-  });
-  return transporter;
-}
-
-/** True when at least one email provider is configured (Gmail SMTP or Resend). */
-export const emailReady = () => smtpReady() || Boolean(env.RESEND_API_KEY);
+const NOT_SET_UP = "Email isn't configured";
+export const emailReady = () => Boolean(env.RESEND_API_KEY);
 
 export type MailOpts = { replyTo?: string; text?: string; headers?: Record<string, string> };
+export type Outgoing = MailOpts & { to: string; subject: string; html: string };
+export type SendResult = { ok: true } | { ok: false; error: string; retryable: boolean; quota?: boolean };
+
+const toResend = (m: Outgoing) => ({ from: env.EMAIL_FROM, to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: m.headers, reply_to: m.replyTo ?? env.SUPPORT_EMAIL });
 
 /**
- * Sends one email via SMTP (Gmail: fourtechonoliges@gmail.com with an App Password), else Resend.
- * Returns the outcome instead of throwing, so callers that care (bulk email) can record failures.
+ * One call to Resend. A short rate limit is waited out here; a used-up daily or monthly quota comes
+ * back with `quota: true` so the caller can try again much later.
  */
-export async function deliverEmail(to: string, subject: string, html: string, opts: MailOpts = {}): Promise<{ ok: true } | { ok: false; error: string; retryable: boolean }> {
+async function resend(path: "/emails" | "/emails/batch", body: unknown, idempotencyKey?: string): Promise<SendResult> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" };
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   try {
-    if (smtpReady()) {
-      await smtp().sendMail({ from: env.EMAIL_FROM, to, subject, html, text: opts.text, headers: opts.headers, replyTo: opts.replyTo ?? env.SUPPORT_EMAIL });
-      return { ok: true };
-    }
-    if (env.RESEND_API_KEY) {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: env.EMAIL_FROM, to, subject, html, text: opts.text, headers: opts.headers, reply_to: opts.replyTo ?? env.SUPPORT_EMAIL }),
-      });
+    for (let attempt = 1; ; attempt++) {
+      const res = await fetch(`https://api.resend.com${path}`, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
       if (res.ok) return { ok: true };
-      const body = await res.text().catch(() => "");
-      return { ok: false, error: `${res.status}: ${body.slice(0, 300)}`, retryable: res.status === 429 || res.status >= 500 };
+      const text = await res.text().catch(() => "");
+      const quota = res.status === 429 && /(daily|monthly)_quota_exceeded/.test(text);
+      if (res.status === 429 && !quota && attempt < 3) {
+        await new Promise((r) => setTimeout(r, Math.min(Number(res.headers.get("retry-after")) || 1, 5) * 1000));
+        continue;
+      }
+      return { ok: false, error: `${res.status}: ${text.slice(0, 300)}`, retryable: res.status === 429 || res.status >= 500, quota };
     }
-    logger.info({ to, subject }, "email (not sent: SMTP/Resend not configured)");
-    return { ok: false, error: "Email isn't configured", retryable: false };
   } catch (err) {
-    const message = String((err as Error)?.message ?? err);
-    // Gmail rate limits (421/454) and connection drops are worth retrying; bad addresses (5xx) aren't.
-    const code = Number((err as { responseCode?: number })?.responseCode ?? 0);
-    return { ok: false, error: message.slice(0, 300), retryable: !code || code < 500 };
+    return { ok: false, error: String((err as Error)?.message ?? err).slice(0, 300), retryable: true };
   }
 }
+
+/**
+ * Sends one email through Resend. Returns the outcome instead of throwing, so callers that care
+ * (bulk email) can record failures.
+ */
+export async function deliverEmail(to: string, subject: string, html: string, opts: MailOpts = {}): Promise<SendResult> {
+  if (!emailReady()) {
+    logger.info({ to, subject }, "email (not sent: RESEND_API_KEY not set)");
+    return { ok: false, error: NOT_SET_UP, retryable: false };
+  }
+  return resend("/emails", toResend({ ...opts, to, subject, html }));
+}
+
+/** Sends up to 100 emails in one request. Resend accepts or rejects the batch as a whole. */
+export const deliverBatch = (emails: Outgoing[], idempotencyKey: string) => resend("/emails/batch", emails.map(toResend), idempotencyKey);
 
 /** Fire-and-forget email for user-facing actions. Never throws. */
 export async function sendEmail(to: string, subject: string, html: string, opts: MailOpts = {}) {
   const r = await deliverEmail(to, subject, html, opts);
-  if (!r.ok && r.error !== "Email isn't configured") logger.error({ error: r.error, subject }, "email send failed");
+  if (!r.ok && r.error !== NOT_SET_UP) logger.error({ error: r.error, subject }, "email send failed");
   return r;
 }
 

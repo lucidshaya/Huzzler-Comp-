@@ -11,3 +11,5 @@ export const absolute = (path: string) => `${SITE_URL}${path.startsWith("/") ? p
 
 /** Where people reach a person at Huzzler (also the Data Protection contact). */
 export const SUPPORT_EMAIL = "fourtechonoliges@gmail.com";
+// The address account emails come from (EMAIL_FROM on the API, and the sender in Supabase).
+export const SENDER_EMAIL = "hello@huzzler.tech";

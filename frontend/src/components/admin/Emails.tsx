@@ -390,27 +390,27 @@ function SetupSteps({ from }: { from?: string }) {
     <Card className="border-[color:var(--gold)]/40 bg-[color:var(--gold)]/5">
       <CardTitle icon={AlertTriangle}>Set up email sending (one time)</CardTitle>
       <p className="mb-3 text-sm text-muted-foreground">
-        Huzzler sends email from <b>fourtechonoliges@gmail.com</b> over Gmail SMTP. Until it's
-        connected you can write drafts, but nothing is sent.
+        Huzzler sends email through <b>Resend</b>. Until it's connected you can write drafts, but
+        nothing is sent.
       </p>
       <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
         <li>
-          Sign in to the Gmail account, turn on 2-Step Verification, then create an{" "}
+          At{" "}
           <a
             className="font-bold text-primary underline"
-            href="https://myaccount.google.com/apppasswords"
+            href="https://resend.com/domains"
             target="_blank"
             rel="noreferrer"
           >
-            App Password
+            resend.com/domains
           </a>
-          .
+          , add the sending domain and the DNS records it shows, then wait for "Verified".
         </li>
+        <li>Create an API key in Resend.</li>
         <li>
           In Vercel → project <b>huzzler-api</b> → Settings → Environment Variables, set{" "}
-          <code>SMTP_HOST=smtp.gmail.com</code>, <code>SMTP_PORT=465</code>,{" "}
-          <code>SMTP_USER=fourtechonoliges@gmail.com</code>, <code>SMTP_PASS</code> (the App
-          Password) and <code>EMAIL_FROM</code> (currently <code>{from ?? "not set"}</code>).
+          <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> (an address on that domain;
+          currently <code>{from ?? "not set"}</code>).
         </li>
         <li>
           Redeploy huzzler-api (Deployments → ⋯ → Redeploy). This banner disappears once it's
@@ -418,8 +418,8 @@ function SetupSteps({ from }: { from?: string }) {
         </li>
       </ol>
       <p className="mt-3 text-xs text-muted-foreground">
-        Gmail allows about 500 emails a day. For larger lists, add <code>RESEND_API_KEY</code>{" "}
-        instead.
+        Resend's free plan allows 100 emails a day and 3,000 a month, shared by announcements and
+        account emails. A larger send carries on the next day.
       </p>
     </Card>
   );

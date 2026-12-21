@@ -75,7 +75,7 @@ Admin → header switch **Site live / Maintenance**. While it's on, learner and 
 
 ## Bulk email (announcements)
 
-Admin → **Emails**: pick an audience (journey stage and field), write the message (`{{first_name}}`, `**bold**`, `- ` lists, links), preview it, send yourself a test, then send. Delivery runs as a background job in batches of 100 through Resend; progress and failures show in the list, and a send can be cancelled. Every announcement has a one-click unsubscribe link (`/api/email/unsubscribe`); opted-out, suspended and staff accounts are always excluded.
+Admin → **Emails**: pick an audience (journey stage and field), write the message (`{{first_name}}`, `**bold**`, `- ` lists, links), preview it, send yourself a test, then send. Delivery runs as a background job in batches of 50 through Resend (if the plan's daily quota runs out, the rest goes after it resets); progress and failures show in the list, and a send can be cancelled. Every announcement has a one-click unsubscribe link (`/api/email/unsubscribe`); opted-out, suspended and staff accounts are always excluded.
 
 One-time setup: create a Resend account, verify your sending domain (DNS records), create an API key, then set `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Huzzler <hello@yourdomain.com>`, on the verified domain) on the **huzzler-api** Vercel project and redeploy.
 

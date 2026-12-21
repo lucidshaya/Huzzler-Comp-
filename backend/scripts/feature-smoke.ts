@@ -6,7 +6,6 @@
 //   npx tsx scripts/feature-smoke.ts
 // The script's own process never sends email; the running API sends the new-report email.
 // Empty (not deleted): dotenv won't refill a key that exists, and the config treats "" as unset.
-process.env.SMTP_HOST = "";
 process.env.RESEND_API_KEY = "";
 
 const { db, anon } = await import("../src/lib/supabase.js");
