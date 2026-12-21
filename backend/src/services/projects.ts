@@ -8,6 +8,8 @@ import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { HINTS_PER_TASK, INACTIVITY_REMOVE_DAYS, INACTIVITY_WARN_DAYS, MAX_FAILED_PROJECTS, PROJECT_PASS_MARK } from "../domain/constants.js";
 import { peerScore, projectTotal, reliabilityScore, round2 } from "../domain/grading.js";
 import { projectStatus } from "../domain/journey.js";
+import { formatAvailability, parseAvailability, type Slot } from "../domain/availability.js";
+import { standinReadyAt } from "../domain/standins.js";
 import { PROJECT_INTRO, STANDUP_SUMMARY, NUDGE_OVERDUE } from "../content/templates.js";
 import { projectGuide } from "../content/projectGuide.js";
 import { checklistsEnabled, progressOf, type Checklist } from "./checklists.js";
@@ -90,7 +92,7 @@ export async function startProject(teamId: string, level: number) {
       await db.from("team_tasks").update({ depends_on: t.depends_on.map((k) => idByKey.get(k)).filter(Boolean) }).eq("id", idByKey.get(t.key)!);
     }
   }
-  // Stand-ins start on their unblocked tasks straight away so dependants aren't held up.
+  // Stand-ins start on their unblocked tasks straight away; each takes about a day.
   if ((members ?? []).some((m) => m.is_standin)) await enqueue("standin_work", { teamId });
   await enqueue("task_checklists", { instanceId: instance.id }, { jobId: `checklists-${instance.id}` });
 
@@ -150,14 +152,19 @@ export async function workspace(userId: string) {
   if (!project) return { project: null, milestones: [], tasks: [] };
   const [{ data: milestones }, { data: tasks }, { data: myCheckin }, { data: results }, { data: team }] = await Promise.all([
     db.from("milestones").select("*").eq("project_instance_id", project.id).order("due_at"),
-    db.from("team_tasks").select("id, milestone_id, role_id, assignee_id, assignee_member_id, title, description, depends_on, due_at, status, sort_order").eq("project_instance_id", project.id).order("sort_order"),
+    db.from("team_tasks").select("id, milestone_id, role_id, assignee_id, assignee_member_id, title, description, depends_on, due_at, status, sort_order, updated_at").eq("project_instance_id", project.id).order("sort_order"),
     db.from("checkins").select("id").eq("project_instance_id", project.id).eq("user_id", userId).eq("checkin_date", new Date().toISOString().slice(0, 10)).maybeSingle(),
     db.from("project_results").select("project_instance_id, total, passed, deliverables_score, team_score, peer_score, reliability_score").eq("user_id", userId),
     db.from("teams").select("archetype_id").eq("id", m.team_id).single(),
   ]);
-  const lists = await taskChecklists(project.id, userId);
+  const [lists, availability] = await Promise.all([taskChecklists(project.id, userId), lastAvailability(userId)]);
   return {
-    project, milestones: milestones ?? [], tasks: (tasks ?? []).map((t) => ({ ...t, checklist: lists.get(t.id) ?? null })), checkedInToday: Boolean(myCheckin), results: results ?? [],
+    project, milestones: milestones ?? [], tasks: (tasks ?? []).map(({ updated_at, ...t }) => ({
+      ...t,
+      checklist: lists.get(t.id) ?? null,
+      // When an AI stand-in will hand this over, so people waiting on it know when to come back.
+      ready_at: !t.assignee_id && t.status === "in_progress" ? standinReadyAt(updated_at, t.due_at, env.STANDIN_WORK_HOURS).toISOString() : null,
+    })), checkedInToday: Boolean(myCheckin), availability, results: results ?? [],
     guide: projectGuide(project.level), roadmap: team ? await roadmap(team.archetype_id) : [],
   };
 }
@@ -232,6 +239,20 @@ export async function getTaskDetail(userId: string, taskId: string) {
   return { task, hints, checklist: (task.checklist as Checklist | null | undefined) ?? null, checklistsOn: listsOn, mentorOpen: unlocked.size >= HINTS_PER_TASK, deliverables: (deliverables ?? []).map((d) => ({ ...d, grade: (grades ?? []).find((g) => g.subject_id === d.id) ?? null })) };
 }
 
+/** Tells real people their task can start, once the last piece of work it waited on is in. */
+export async function announceUnblocked(taskId: string, instanceId: string) {
+  const { data } = await db.from("team_tasks").select("id, title, status, assignee_id, depends_on").eq("project_instance_id", instanceId);
+  const all = data ?? [];
+  const status = new Map(all.map((t) => [t.id, t.status]));
+  const finished = all.find((t) => t.id === taskId)?.title ?? "The work you were waiting on";
+  for (const t of all) {
+    const deps = (t.depends_on ?? []) as string[];
+    if (!t.assignee_id || !deps.includes(taskId) || !["todo", "in_progress", "blocked"].includes(t.status) || !deps.every((d) => status.get(d) === "done")) continue;
+    if (t.status === "blocked") await db.from("team_tasks").update({ status: "todo" }).eq("id", t.id).eq("status", "blocked");
+    await notify(t.assignee_id, "task.ready", "You're up next", `"${finished}" is ready, so you can start "${t.title}".`, { taskId: t.id });
+  }
+}
+
 /** Hints unlock strictly in order. */
 export async function unlockHint(userId: string, taskId: string) {
   const { task } = await loadTaskForUser(userId, taskId);
@@ -253,6 +274,13 @@ export async function submitDeliverable(userId: string, taskId: string, input: {
     "deliverable",
   );
   await db.from("team_tasks").update({ status: "review" }).eq("id", taskId);
+  // The work is in, so its steps are finished: tick whatever is left.
+  const list = task.checklist as Checklist | null | undefined;
+  if (list?.steps?.length) {
+    const now = new Date().toISOString();
+    const checked = Object.fromEntries(list.steps.map((s) => [s.id, list.checked?.[s.id] ?? now]));
+    await db.from("team_tasks").update({ checklist: { ...list, checked } }).eq("id", taskId);
+  }
   await enqueue("grade_deliverable", { deliverableId: d.id }, { jobId: `grade-del-${d.id}` });
   return d;
 }
@@ -280,6 +308,7 @@ export async function gradeDeliverable(deliverableId: string) {
   await db.from("team_tasks").update({ status: "done" }).eq("id", d.task_id);
   await checkSimilarity("deliverable", d.id, d.user_id, task.template_task_key, d.content).catch(() => {});
   await maybeCloseMilestones(task.project_instance_id);
+  await announceUnblocked(d.task_id, task.project_instance_id);
   // This may unblock a stand-in's task.
   await enqueue("standin_work", { teamId: task.project.team_id });
 }
@@ -295,15 +324,42 @@ export async function maybeCloseMilestones(instanceId: string) {
   }
 }
 
-export async function submitCheckin(userId: string, input: { yesterday: string; today: string; blockers?: string }) {
+/**
+ * Daily check-in: one tap, with the hours the person can work this week. What they're working on
+ * comes from the board. Checking in again the same day updates it.
+ */
+export async function submitCheckin(userId: string, input: { hours: Slot[]; blockers?: string } | { yesterday: string; today: string; blockers?: string }) {
   const { data: m } = await db.from("team_members").select("team_id").eq("user_id", userId).eq("status", "active").order("joined_at", { ascending: false }).limit(1).maybeSingle();
   if (!m) throw forbidden("You're not on a team yet.");
   const project = await currentProject(m.team_id);
   if (!project || project.status !== "active") throw conflict("No active project.");
-  const { error } = await db.from("checkins").insert({ team_id: m.team_id, project_instance_id: project.id, user_id: userId, ...input });
-  if (error?.code === "23505") throw conflict("You've already checked in today.");
+  const day = new Date().toISOString().slice(0, 10);
+  // Hours and a typed stand-up (Voice Studio) can both arrive on one day: keep both.
+  const { data: before } = await db.from("checkins").select("yesterday, today").eq("project_instance_id", project.id).eq("user_id", userId).eq("checkin_date", day).maybeSingle();
+  const hadHours = before ? parseAvailability(before.today) !== null : false;
+  const typed = (c: { yesterday: string; today: string }) => `${c.yesterday}\nNext: ${c.today}`.slice(0, 2100);
+  let row = { blockers: input.blockers?.trim() || null } as { yesterday: string; today: string; blockers: string | null };
+  if ("hours" in input) {
+    const { data: tasks } = await db.from("team_tasks").select("title, status").eq("project_instance_id", project.id).eq("assignee_id", userId).order("sort_order");
+    const now = (tasks ?? []).filter((t) => t.status === "in_progress").map((t) => t.title);
+    const next = (tasks ?? []).find((t) => t.status === "todo" || t.status === "blocked")?.title;
+    const auto = now.length ? `Working on ${now.join(", ")}` : next ? `Next up: ${next}` : "All tasks handed in";
+    row = { ...row, yesterday: before && !hadHours ? typed(before) : before?.yesterday ?? auto, today: formatAvailability(input.hours) };
+  } else if (before && hadHours) row = { ...row, yesterday: typed(input), today: before.today };
+  else row = { ...row, yesterday: input.yesterday, today: input.today };
+  const { error } = await db.from("checkins").upsert({ team_id: m.team_id, project_instance_id: project.id, user_id: userId, checkin_date: day, ...row }, { onConflict: "user_id,project_instance_id,checkin_date" });
   if (error) throw error;
   return { ok: true };
+}
+
+/** The hours this person picked at their latest check-in with hours, to reuse in one tap. */
+async function lastAvailability(userId: string) {
+  const { data } = await db.from("checkins").select("today, checkin_date").eq("user_id", userId).order("checkin_date", { ascending: false }).limit(10);
+  for (const c of data ?? []) {
+    const slots = parseAvailability(c.today);
+    if (slots) return { slots, set_on: c.checkin_date as string };
+  }
+  return null;
 }
 
 /** Code (not AI) compiles the day's check-ins into one team chat message. */
@@ -315,7 +371,7 @@ export async function compileStandups() {
     const { data: members } = await db.from("team_members").select("user_id, profile:user_id(full_name)").eq("team_id", t.id).eq("status", "active").not("user_id", "is", null);
     const done = new Set((checkins ?? []).map((c) => c.user_id));
     const first = (p: any) => (p?.full_name ?? "Teammate").split(" ")[0];
-    const entries = (checkins ?? []).map((c: any) => `• ${first(c.profile)}: ✅ ${c.yesterday} → 🎯 ${c.today}${c.blockers ? ` ⚠️ Blocker: ${c.blockers}` : ""}`).join("\n");
+    const entries = (checkins ?? []).map((c: any) => `• ${first(c.profile)}: ${c.yesterday}. ${c.today}.${c.blockers ? ` ⚠️ Needs help: ${c.blockers}` : ""}`).join("\n");
     const missing = (members ?? []).filter((m) => !done.has(m.user_id)).map((m: any) => first(m.profile));
     if (!entries && !missing.length) continue;
     await postSystemMessage(t.id, render(STANDUP_SUMMARY, { date: today, entries: entries || "No check-ins yet.", missing: missing.length ? `Still to check in: ${missing.join(", ")}` : "Everyone checked in 🙌" }));

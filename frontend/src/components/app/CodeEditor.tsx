@@ -164,7 +164,8 @@ export default function CodeEditor({
       }),
       EditorView.theme({
         "&": { fontSize: "15px" },
-        ".cm-line": { lineHeight: "1.7" },
+        // On the scroller, so line numbers get the same height as the code.
+        ".cm-scroller": { lineHeight: "1.7", fontFamily: "var(--font-mono)" },
         ".cm-content": { fontFamily: "var(--font-mono)", padding: "12px 0" },
         ".cm-gutters": { fontFamily: "var(--font-mono)", border: "none" },
         ".cm-lintRange-error": {
@@ -214,6 +215,10 @@ export default function CodeEditor({
         </div>
       )}
       <CodeMirror
+        onCreateEditor={(view) => {
+          // The code font can load after the first layout: measure again so line numbers line up.
+          void document.fonts?.ready.then(() => view.requestMeasure());
+        }}
         value={value}
         onChange={onChange}
         theme={theme === "dark" ? vscodeDark : vscodeLight}

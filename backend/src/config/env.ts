@@ -40,6 +40,9 @@ const Env = z.object({
   EMAIL_FROM: z.string().default("Huzzler <hello@huzzler.tech>"),
   SUPPORT_EMAIL: z.string().email().default("fourtechonoliges@gmail.com"),
 
+  // How long an AI stand-in takes over one task. 0 finishes straight away (useful in local testing).
+  STANDIN_WORK_HOURS: z.coerce.number().min(0).default(24),
+
   // Bearer token pg_cron sends to POST /api/jobs/drain (also stored in Supabase Vault).
   CRON_SECRET: z.string().min(32).optional(),
   // How long one drain keeps claiming jobs; keep it under the function's maxDuration.

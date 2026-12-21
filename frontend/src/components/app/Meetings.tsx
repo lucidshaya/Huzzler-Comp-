@@ -95,8 +95,8 @@ export function Meetings({ readOnly }: { readOnly: boolean }) {
       </CardTitle>
       <p className="text-sm text-muted-foreground">
         After a meeting, paste the notes or upload the transcript (Google Meet or Gemini notes,
-        Zoom, anything you can save as text). The AI PM summarises it and proposes changes to the
-        board. Nothing changes until your PM approves.
+        Zoom, anything you can save as text). The AI PM sums it up and suggests changes to the plan.
+        Nothing changes until your PM approves.
       </p>
       {adding && <AddMeeting onDone={() => setAdding(false)} />}
       <ErrorNote error={error} />

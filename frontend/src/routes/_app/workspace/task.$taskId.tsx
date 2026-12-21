@@ -3,6 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bot, KeyRound, Lightbulb, Lock, Paperclip, Send, Upload } from "lucide-react";
 import { api, uploadFile } from "@/lib/api";
+import { useTeam, useWorkspace } from "@/lib/team";
+import { WhatsNext } from "@/components/app/ProjectProgress";
 import { roleName, useMe } from "@/lib/journey";
 import {
   Card,
@@ -71,6 +73,8 @@ const STATUS_OPTIONS = [
 function TaskPage() {
   const { taskId } = Route.useParams();
   const { data: me } = useMe();
+  const team = useTeam();
+  const ws = useWorkspace();
   const qc = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["task", taskId],
@@ -141,12 +145,15 @@ function TaskPage() {
         }
       />
       <ErrorNote error={setStatus.error} />
+      {mine && !readOnly && team.data && ws.data?.tasks.some((t) => t.id === taskId) && (
+        <WhatsNext team={team.data} ws={ws.data} myId={me.user.id} taskId={taskId} />
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           <Card>
-            <CardTitle>Task brief</CardTitle>
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{task.description}</p>
+            <CardTitle>What to do</CardTitle>
+            <p className="whitespace-pre-wrap text-[17px] leading-relaxed">{task.description}</p>
           </Card>
           {data.checklistsOn && task.assignee_id && (
             <TaskChecklist
@@ -161,7 +168,7 @@ function TaskPage() {
               <CardTitle
                 aside={
                   d.standin_member_id ? (
-                    <Pill tone="muted">AI stand-in · not graded</Pill>
+                    <Pill tone="muted">AI teammate · not graded</Pill>
                   ) : d.status === "graded" ? (
                     <ScoreBadge score={d.score} />
                   ) : (
@@ -173,8 +180,7 @@ function TaskPage() {
                   )
                 }
               >
-                {d.standin_member_id ? "Huzzler AI stand-in" : "Submission"} ·{" "}
-                {fmtDateTime(d.submitted_at)}
+                {d.standin_member_id ? "AI teammate" : "Submission"} · {fmtDateTime(d.submitted_at)}
               </CardTitle>
               <p
                 className={`whitespace-pre-wrap text-sm text-muted-foreground ${d.standin_member_id ? "max-h-96 overflow-y-auto" : "line-clamp-6"}`}
@@ -229,7 +235,7 @@ function TaskPage() {
 
         <div className="flex flex-col gap-4">
           <Card>
-            <CardTitle icon={Lightbulb}>Hints</CardTitle>
+            <CardTitle icon={Lightbulb}>Stuck? Get a hint</CardTitle>
             <ol className="flex flex-col gap-2">
               {data.hints.map((h) => (
                 <li
@@ -322,10 +328,9 @@ function SubmitDeliverable({ taskId }: { taskId: string }) {
           <Upload className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="font-display text-lg font-bold">Submit your work</h2>
+          <h2 className="font-display text-lg font-bold">Hand in your work</h2>
           <p className="text-sm text-muted-foreground">
-            Upload your files, add any links and say what you did. It's graded against this task's
-            rubric.
+            Add your files or links, then say what you did in a few lines.
           </p>
         </div>
       </div>

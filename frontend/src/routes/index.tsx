@@ -7,6 +7,7 @@ import identityImg from "@/assets/identity.png";
 import { IntroVideo } from "@/components/app/IntroVideo";
 import { absolute } from "@/lib/site";
 import {
+  Building2,
   Code2,
   Palette,
   ClipboardList,
@@ -228,7 +229,7 @@ function Index() {
   return (
     <div className="min-h-screen bg-background text-foreground" style={{ overflowX: "clip" }}>
       {/* Top roles marquee */}
-      <div id="roles" className="bg-primary text-white overflow-hidden py-2">
+      <div id="roles" className="bg-primary text-primary-foreground overflow-hidden py-2">
         <div className="flex w-max marquee-track">
           {[...roles, ...roles, ...roles, ...roles].map((r, i) => (
             <div
@@ -313,6 +314,13 @@ function Index() {
               >
                 Log in
               </a>
+              <Link
+                to="/for-companies"
+                onClick={() => setMobileOpen(false)}
+                className="btn-duo-outline w-full justify-center text-sm"
+              >
+                Create your own Huzzler
+              </Link>
             </div>
           </div>
         </>
@@ -334,13 +342,16 @@ function Index() {
               difficulty and earn a verifiable certificate. Built for young African tech talent,
               mobile-first.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <a href="/auth?mode=signup" className="btn-duo">
                 Get started
               </a>
               <a href="#pricing" className="btn-duo-outline">
                 See pricing
               </a>
+              <Link to="/for-companies" className="btn-duo-outline">
+                <Building2 size={16} strokeWidth={2.5} /> Create your own Huzzler
+              </Link>
             </div>
             <div className="mt-8 flex flex-wrap items-center gap-5 text-sm text-charcoal/75 font-semibold">
               <div className="flex items-center gap-2">
@@ -474,7 +485,7 @@ function Index() {
                 "Badge celebrations when you pass",
               ].map((t) => (
                 <li key={t} className="flex items-start gap-2">
-                  <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-white shrink-0">
+                  <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shrink-0">
                     <Check size={12} strokeWidth={3} />
                   </span>
                   {t}
@@ -717,6 +728,18 @@ function Index() {
           Ages 17+. Users aged 17 need a parent or guardian's consent before paying. Offers are
           simulated internships, not job offers.
         </p>
+        <div className="card-duo mt-8 flex flex-col items-start gap-5 border-2 !border-primary p-8 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h3 className="text-2xl">Want this for your company or school?</h3>
+            <p className="mt-2 text-charcoal/70">
+              We'll build a Huzzler with your brand, your roles and your projects. Tell us what you
+              need and get a quote.
+            </p>
+          </div>
+          <Link to="/for-companies" className="btn-duo shrink-0">
+            Create your own Huzzler
+          </Link>
+        </div>
       </section>
 
       {/* CTA */}
@@ -812,7 +835,10 @@ function Index() {
               © {new Date().getFullYear()} Huzzler · Built for the AI for Africa Innovation
               Hackathon
             </div>
-            <div className="flex gap-6 font-semibold">
+            <div className="flex flex-wrap justify-center gap-6 font-semibold">
+              <Link to="/for-companies" className="hover:text-white">
+                Create your own Huzzler
+              </Link>
               <Link to="/privacy" className="hover:text-white">
                 Privacy
               </Link>

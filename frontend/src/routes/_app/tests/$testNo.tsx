@@ -185,7 +185,9 @@ function TestRunner() {
 
   const c = test.content;
   return (
-    <div className="readable mx-auto flex max-w-3xl flex-col gap-5">
+    <div
+      className={`readable mx-auto flex flex-col gap-5 ${test.kind === "code_sandbox" || test.kind === "sql_result" ? "max-w-6xl" : "max-w-3xl"}`}
+    >
       <div className="sticky top-[57px] z-10 -mx-4 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <div className="min-w-0">
           <div className="truncate font-display text-sm font-bold">
@@ -208,11 +210,7 @@ function TestRunner() {
 
       <div className="card-duo p-5">
         <p className="text-base leading-relaxed">{c.instructions}</p>
-        {c.brief && (
-          <div className="mt-4 whitespace-pre-wrap rounded-xl border-l-4 border-primary bg-muted/50 p-4 text-[15px] leading-7">
-            {c.brief}
-          </div>
-        )}
+        {c.brief && <TestBrief text={c.brief} />}
       </div>
 
       {(test.kind === "mcq" || test.kind === "sjt") && (
@@ -273,6 +271,28 @@ function TestRunner() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The test's brief. Anything between ``` fences is shown as code. */
+function TestBrief({ text }: { text: string }) {
+  return (
+    <div className="mt-4 flex flex-col gap-3 rounded-xl border-l-4 border-primary bg-muted/50 p-4">
+      {text.split("```").map((part, i) =>
+        i % 2 ? (
+          <pre
+            key={i}
+            className="overflow-x-auto rounded-lg bg-[#0f141a] p-4 text-[14px] leading-relaxed text-[#e6edf3]"
+          >
+            {part.replace(/^\w*\n/, "").trimEnd()}
+          </pre>
+        ) : part.trim() ? (
+          <div key={i} className="whitespace-pre-wrap text-[15px] leading-7">
+            {part.trim()}
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }

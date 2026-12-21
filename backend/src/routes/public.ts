@@ -14,6 +14,7 @@ import { unsubscribe } from "../services/emailCampaigns.js";
 import { getGuardianRequest, respondGuardian } from "../services/profile.js";
 import { verifyCertificate, publicPortfolio } from "../services/certification.js";
 import { recordCiResult } from "../services/projects.js";
+import { CompanyRequestInput, submitCompanyRequest } from "../services/companyRequests.js";
 import { AcceptInput, acceptInvite, inviteInfo } from "../services/staff.js";
 
 export const publicRouter = Router();
@@ -34,6 +35,9 @@ publicRouter.get(
 // Staff invites: open the link from the email, set a username and password.
 publicRouter.get("/invites/:token", h(async (req) => inviteInfo(req.params.token)));
 publicRouter.post("/invites/:token/accept", h(async (req) => acceptInvite(req.params.token, parse(AcceptInput, req.body), req.ip)));
+
+// "Create your own Huzzler" form on the website.
+publicRouter.post("/company-requests", h(async (req) => submitCompanyRequest(parse(CompanyRequestInput, req.body))));
 
 // Site status for the web app (maintenance screen). Public and cheap: cached for 15s.
 publicRouter.get(

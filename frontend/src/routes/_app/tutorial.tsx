@@ -103,7 +103,7 @@ const SQUAD: Array<{ icon: LucideIcon; title: string; body: string; warn?: boole
   {
     icon: CalendarCheck,
     title: "Daily check-ins",
-    body: "Each working day, post a short update: what you did, what's next and what's blocking you. Check-ins count toward your reliability score.",
+    body: "Each working day, tap Check in. Once a week, also pick the hours you're free, so your squad can plan calls. Check-ins count toward your reliability score.",
   },
   {
     icon: FileText,

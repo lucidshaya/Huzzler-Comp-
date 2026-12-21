@@ -1,4 +1,14 @@
-import { ArrowDown, ArrowUp, Flag, ImagePlus, Loader2, Play, Terminal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  FileCode2,
+  Flag,
+  ImagePlus,
+  Loader2,
+  Play,
+  RotateCcw,
+} from "lucide-react";
+import { hzConfirm } from "./Dialogs";
 import { lazy, Suspense, useState } from "react";
 import { Skeleton } from "./Skeleton";
 
@@ -308,72 +318,136 @@ export function CodeAnswer({
       setRunning(false);
     }
   };
+  const sqlMode = field === "sql";
+  const language = sqlMode
+    ? "sql"
+    : content.language === "typescript"
+      ? "typescript"
+      : "javascript";
+  const file = sqlMode ? "query.sql" : language === "typescript" ? "solution.ts" : "solution.js";
+  const reset = async () => {
+    if (
+      await hzConfirm({
+        title: "Start again?",
+        body: "This replaces your code with the original starter code.",
+        confirmLabel: "Start again",
+        cancelLabel: "Keep my code",
+      })
+    )
+      onChange({ ...value, [field]: content.starter_code ?? "" });
+  };
   return (
-    <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed">
-        {field === "sql" ? (
-          <>
-            <b>How this works:</b> write one SQLite query. Press <b>Run query</b> to see the rows it
-            returns as often as you like. When you submit, we compare your result with the expected
-            one.
-          </>
-        ) : (
-          <>
-            <b>How this works:</b> write{" "}
-            {content.language === "typescript" ? "TypeScript" : "JavaScript"} and keep the function
-            name from the starter code. Press <b>Run code</b> to try it: add{" "}
-            <code>console.log(...)</code> calls to see results. When you submit, hidden tests check
-            normal and edge cases.
-          </>
-        )}
-      </div>
-      {content.schema && (
-        <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-[13px] leading-relaxed">
-          <span className="mb-1 block font-sans text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Schema
+    <div className="flex flex-col gap-4">
+      <div className="card-duo overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/60 px-3 py-2">
+          <span className="flex items-center gap-2 font-mono text-[13px] font-semibold">
+            <FileCode2 className="h-4 w-4 text-primary" /> {file}
           </span>
-          {content.schema}
-          {content.sample ? `\n\n-- ${content.sample}` : ""}
-        </pre>
-      )}
-      {content.visible_tests && (
-        <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs">
-          <b>Example:</b> <code>{content.visible_tests}</code>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => void reset()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-[13px] font-semibold hover:border-primary"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Start again
+            </button>
+            {onRun && (
+              <button
+                type="button"
+                onClick={() => void run()}
+                disabled={running || !code.trim()}
+                title="Ctrl/⌘ + Enter"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#15803d] px-4 py-1.5 text-[13px] font-bold text-white hover:bg-[#166534] disabled:opacity-50"
+              >
+                {running ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                {sqlMode ? "Run query" : "Run code"}
+              </button>
+            )}
+          </div>
         </div>
-      )}
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">{field === "sql" ? "Your SQL" : "Your code"}</span>
-        <Suspense fallback={<Skeleton className="h-[420px] w-full rounded-xl" />}>
-          <CodeEditor
-            value={code}
-            onChange={(v) => onChange({ ...value, [field]: v })}
-            language={
-              field === "sql"
-                ? "sql"
-                : content.language === "typescript"
-                  ? "typescript"
-                  : "javascript"
-            }
-          />
-        </Suspense>
+        <div className="flex flex-col lg:flex-row">
+          <aside className="flex shrink-0 flex-col gap-4 border-b border-border bg-muted/30 p-4 text-[14px] leading-relaxed lg:w-72 lg:border-b-0 lg:border-r">
+            <div>
+              <h3 className="mb-1.5 font-bold">How it works</h3>
+              <ol className="flex list-decimal flex-col gap-1.5 pl-4">
+                {(sqlMode
+                  ? [
+                      "Write one SQLite query.",
+                      "Press Run query to see the rows. Run it as often as you like.",
+                      "Submit when the rows look right.",
+                    ]
+                  : [
+                      "Keep the function name from the starter code.",
+                      "Add console.log(...) and press Run code to see what it returns.",
+                      "Submit when it works. Hidden tests check normal and unusual cases.",
+                    ]
+                ).map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ol>
+            </div>
+            {content.visible_tests && (
+              <div>
+                <h3 className="mb-1.5 font-bold">Example</h3>
+                <code className="block whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-2.5 text-[13px]">
+                  {content.visible_tests}
+                </code>
+              </div>
+            )}
+            {content.schema && (
+              <div className="min-w-0">
+                <h3 className="mb-1.5 font-bold">Tables</h3>
+                <pre className="overflow-x-auto rounded-lg border border-border bg-background p-2.5 text-[13px] leading-relaxed">
+                  {content.schema}
+                  {content.sample ? `\n\n-- ${content.sample}` : ""}
+                </pre>
+              </div>
+            )}
+          </aside>
+          <div className="min-w-0 flex-1">
+            <Suspense fallback={<Skeleton className="h-[460px] w-full" />}>
+              <CodeEditor
+                bare
+                value={code}
+                onChange={(v) => onChange({ ...value, [field]: v })}
+                language={language}
+                minHeight="380px"
+                onRun={onRun ? () => void run() : undefined}
+              />
+            </Suspense>
+            {onRun && (
+              <div className="border-t border-border bg-[#0f141a] text-[#e6edf3]">
+                <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-[#9da7b3]">
+                  {sqlMode ? "Results" : "Console"}
+                </div>
+                <div
+                  className="h-44 overflow-auto px-3 pb-3 font-mono text-[13px] leading-relaxed"
+                  aria-live="polite"
+                >
+                  {running ? (
+                    <span className="text-[#9da7b3]">Running…</span>
+                  ) : result ? (
+                    <RunOutput result={result} />
+                  ) : (
+                    <span className="text-[#9da7b3]">
+                      Press Run (Ctrl/⌘ + Enter) to see what your {sqlMode ? "query" : "code"} does.
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-      {onRun && (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={running || !code.trim()}
-            className="btn-duo-outline w-fit !py-2 !px-4 text-sm disabled:opacity-50"
-          >
-            {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {field === "sql" ? "Run query" : "Run code"}
-          </button>
-          {result && <RunOutput result={result} />}
-        </div>
-      )}
-      {field === "code" && (
+      {!sqlMode && (
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Notes (approach, edge cases)</span>
+          <span className="text-sm font-semibold">
+            Notes: how did you solve it, and which unusual cases did you handle?
+          </span>
           <textarea
             rows={3}
             className={inputCls}
@@ -453,58 +527,42 @@ export function WrittenAnswer({
   );
 }
 
+/** Shown inside the dark console. */
 function RunOutput({ result }: { result: RunResult | { kind: "fail"; error: string } }) {
-  const box = "hz-fade-up overflow-x-auto rounded-xl border p-3 font-mono text-xs leading-relaxed";
-  if (result.kind === "fail" || (!result.ok && "error" in result && result.kind === "sql"))
+  if (result.kind === "fail" || (result.kind === "sql" && !result.ok))
+    return <pre className="whitespace-pre-wrap text-[#ff8a80]">{result.error}</pre>;
+  if (result.kind === "sql")
     return (
-      <pre className={`${box} border-red-500/40 bg-red-500/5 text-red-600 dark:text-red-400`}>
-        {result.error}
-      </pre>
-    );
-  if (result.kind === "sql") {
-    if (!result.ok) return null;
-    return (
-      <div className={`${box} border-border bg-muted/40`}>
-        <div className="mb-2 flex items-center gap-1 font-sans font-bold text-muted-foreground">
-          <Terminal className="h-3.5 w-3.5" /> {result.total_rows} row
-          {result.total_rows === 1 ? "" : "s"}
+      <>
+        <div className="mb-2 text-[#7dd3fc]">
+          {result.total_rows} row{result.total_rows === 1 ? "" : "s"}
           {result.total_rows > result.rows.length && ` (first ${result.rows.length} shown)`}
         </div>
-        {result.rows.length === 0 ? (
-          <span className="text-muted-foreground">No rows.</span>
-        ) : (
-          <table>
-            <tbody>
-              {result.rows.map((r, i) => (
-                <tr key={i} className="border-t border-border first:border-t-0">
-                  {r.map((c, j) => (
-                    <td key={j} className="px-2 py-0.5">
-                      {c}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+        <table>
+          <tbody>
+            {result.rows.map((r, i) => (
+              <tr key={i} className="border-t border-white/15 first:border-t-0">
+                {r.map((c, j) => (
+                  <td key={j} className="whitespace-nowrap py-1 pr-6">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
     );
-  }
   return (
-    <div className={`${box} border-border bg-muted/40`}>
-      <div className="mb-1 flex items-center gap-1 font-sans font-bold text-muted-foreground">
-        <Terminal className="h-3.5 w-3.5" /> Output ·{" "}
-        {result.status === "Accepted" ? "ran without errors" : result.status}
+    <>
+      <div className={result.status === "Accepted" ? "text-[#86efac]" : "text-[#ffd166]"}>
+        {result.status === "Accepted" ? "Ran without errors" : result.status}
       </div>
       <pre className="whitespace-pre-wrap">
         {result.stdout ||
           (result.error ? "" : "Nothing printed. Add console.log(...) to see values.")}
       </pre>
-      {result.error && (
-        <pre className="mt-1 whitespace-pre-wrap text-red-600 dark:text-red-400">
-          {result.error}
-        </pre>
-      )}
-    </div>
+      {result.error && <pre className="whitespace-pre-wrap text-[#ff8a80]">{result.error}</pre>}
+    </>
   );
 }

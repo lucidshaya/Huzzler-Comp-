@@ -21,6 +21,8 @@
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
+  /* text-primary only: small blue text needs a deeper shade than blue fills. */
+  --text-color-primary: var(--primary-ink);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-shadow: var(--primary-shadow);
   --color-accent: var(--accent);
@@ -48,10 +50,12 @@
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.27 0.012 250);
 
-  /* A deeper sky blue: readable as text on white, and with white text on it (4.5:1 or better). */
-  --primary: oklch(0.54 0.14 243);
-  --primary-foreground: oklch(1 0 0);
-  --primary-shadow: oklch(0.43 0.12 245);
+  /* The logo's blue. Navy sits on it (7:1; white would be 2:1). */
+  --primary: #00bfff;
+  --primary-foreground: #05293a;
+  --primary-shadow: #0099cc;
+  /* The same blue, deep enough to read as text on white (5.5:1). */
+  --primary-ink: #00719b;
 
   /* Accent softer sky */
   --accent: oklch(0.88 0.09 230);
@@ -74,7 +78,7 @@
   --brand-green-deep: oklch(0.48 0.15 140);
 
   --border: oklch(0.92 0.008 250);
-  --ring: oklch(0.54 0.14 243);
+  --ring: #0099cc;
 }
 
 @layer base {
@@ -139,9 +143,10 @@
   --charcoal: oklch(0.18 0.012 250);
   --card: oklch(0.26 0.012 250);
   --card-foreground: oklch(0.97 0.005 250);
-  --primary: oklch(0.78 0.15 233);
-  --primary-foreground: oklch(0.14 0.02 250);
-  --primary-shadow: oklch(0.5 0.15 235);
+  --primary: #00bfff;
+  --primary-foreground: #05293a;
+  --primary-shadow: #0099cc;
+  --primary-ink: #33ccff;
   --accent: oklch(0.36 0.06 233);
   --accent-foreground: oklch(0.97 0.005 250);
   --secondary: oklch(0.28 0.012 250);
@@ -166,7 +171,7 @@
     font-size: 0.95rem;
     padding: 0.9rem 1.6rem;
     border-radius: 1.5rem;
-    color: white;
+    color: var(--primary-foreground);
     background: linear-gradient(
       180deg,
       color-mix(in oklab, var(--primary) 92%, white) 0%,
@@ -228,7 +233,7 @@
   }
   .btn-duo-outline:hover {
     border-color: var(--primary);
-    color: var(--primary);
+    color: var(--primary-ink);
     transform: translateY(-2px) scale(1.02);
   }
   .btn-duo-outline:active {
@@ -242,7 +247,7 @@
     padding: 0.35rem 0.75rem;
     border-radius: 999px;
     background: color-mix(in oklab, var(--primary) 14%, transparent);
-    color: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+    color: var(--primary-ink);
     font-family: var(--font-display);
     font-weight: 600;
     font-size: 0.72rem;
@@ -727,7 +732,11 @@
   z-index: 20;
 }
 
-/* Dark mode uses a pale blue, so buttons need dark text on it. */
-.dark .btn-duo {
-  color: var(--primary-foreground);
+/* Big headings carry the logo blue itself. Dark panels need it for all blue text. */
+:is(h1, h2) .text-primary,
+:is(h1, h2).text-primary {
+  color: var(--primary);
+}
+.bg-charcoal {
+  --primary-ink: var(--primary);
 }

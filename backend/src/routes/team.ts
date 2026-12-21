@@ -9,6 +9,7 @@ import { listOffers, respondToOffer, restoreOffer } from "../services/offers.js"
 import { CanvasInput, RunInput, runTool, saveCanvas, workstationState } from "../services/workstation.js";
 import { myTeam, assertTeamMember } from "../services/teams.js";
 import { standinReply } from "../services/standins.js";
+import { parseAvailability } from "../domain/availability.js";
 import { later } from "../lib/notify.js";
 import { checkStep } from "../services/checklists.js";
 import { workspace, updateTask, getTaskDetail, unlockHint, submitDeliverable, submitCheckin, submitPeerReviews, submitDemo, ciToken } from "../services/projects.js";
@@ -47,7 +48,7 @@ teamRouter.get("/team/checkins", h(async (req) => {
   if (!team) return [];
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
   const { data } = await db.from("checkins").select("id, user_id, checkin_date, yesterday, today, blockers, created_at, profile:user_id(full_name)").eq("team_id", team.team!.id).gte("checkin_date", since).order("created_at", { ascending: false }).limit(60);
-  return data ?? [];
+  return (data ?? []).map((c) => ({ ...c, availability: parseAvailability(c.today) }));
 }));
 
 // Meeting notes and the AI PM's proposed plan changes.
@@ -113,7 +114,13 @@ teamRouter.post("/uploads/sign", h(async (req) => {
   return { path, token: data.token, signedUrl: data.signedUrl };
 }));
 
-teamRouter.post("/checkins", h(async (req) => submitCheckin(uid(req), parse(z.object({ yesterday: z.string().min(2).max(1000), today: z.string().min(2).max(1000), blockers: z.string().max(1000).optional() }), req.body))));
+const Hours = z.object({ day: z.number().int().min(0).max(6), start: z.number().int().min(0).max(23), end: z.number().int().min(1).max(24) }).refine((s) => s.end > s.start, "End must be after start");
+const CheckinInput = z.union([
+  z.object({ hours: z.array(Hours).max(84), blockers: z.string().max(1000).optional() }),
+  // The older typed form, for tabs still open from before.
+  z.object({ yesterday: z.string().min(2).max(1000), today: z.string().min(2).max(1000), blockers: z.string().max(1000).optional() }),
+]);
+teamRouter.post("/checkins", h(async (req) => submitCheckin(uid(req), parse(CheckinInput, req.body))));
 
 const Rating = z.number().int().min(1).max(5);
 teamRouter.post("/projects/:id/peer-reviews", h(async (req) =>

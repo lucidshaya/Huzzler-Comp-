@@ -47,7 +47,7 @@ export function Board({ tasks, linkable = true }: { tasks: BoardTask[]; linkable
                     {t.steps && (
                       <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                         <CheckSquare className="h-3.5 w-3.5 shrink-0" />
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
                           <div
                             className="h-full rounded-full bg-[color:var(--brand-green)]"
                             style={{

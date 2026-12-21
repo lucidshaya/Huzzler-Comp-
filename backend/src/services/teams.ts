@@ -209,6 +209,8 @@ async function fillSeat(seat: Seat, cand: Candidate) {
   await db.from("team_members").update({ status: "replaced", left_at: new Date().toISOString() }).eq("id", seat.id);
   const member = must(await db.from("team_members").insert({ team_id: seat.team_id, user_id: cand.userId, role_id: seat.role_id }).select().single(), "member");
   await db.from("team_tasks").update({ assignee_id: cand.userId, assignee_member_id: member.id }).eq("assignee_member_id", seat.id).neq("status", "done");
+  // Whatever the stand-in had only started is a fresh task for the new person.
+  await db.from("team_tasks").update({ status: "todo" }).eq("assignee_member_id", member.id).eq("status", "in_progress");
   await transition(cand.userId, "PLACED", "backfilled stand-in seat");
   if ((seat.teams?.current_level ?? 0) >= 1) await transition(cand.userId, projectStatus(seat.teams!.current_level), "joined mid-project");
   await postSystemMessage(seat.team_id, `🎉 A real teammate has joined and is taking over the stand-in's seat. Say hello!`);
@@ -296,6 +298,8 @@ async function moveIntoSeat(seat: Seat, userId: string, fromTeam: string | null,
   await db.from("team_members").update({ status: "replaced", left_at: new Date().toISOString() }).eq("id", seat.id);
   const member = must(await db.from("team_members").insert({ team_id: seat.team_id, user_id: userId, role_id: seat.role_id }).select().single(), "member");
   await db.from("team_tasks").update({ assignee_id: userId, assignee_member_id: member.id }).eq("assignee_member_id", seat.id).neq("status", "done");
+  // Whatever the stand-in had only started is a fresh task for the new person.
+  await db.from("team_tasks").update({ status: "todo" }).eq("assignee_member_id", member.id).eq("status", "in_progress");
   await postSystemMessage(seat.team_id, `🎉 A real teammate has joined and is taking over the stand-in's seat. Say hello!`);
   await notify(userId, "team.placed", "You've got real teammates", "We've moved you into a squad with other real people. Your new board and team chat are in Team workspace.");
   await recordDecision({

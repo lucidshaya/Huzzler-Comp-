@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+import type { Slot } from "./availability";
 
 export type TeamMember = {
   id: string;
@@ -31,6 +32,8 @@ export type WorkspaceTask = {
   checklist?: { done: number; total: number } | null;
   status: string;
   due_at: string | null;
+  /** When an AI stand-in working on this will finish. */
+  ready_at?: string | null;
 };
 export type ProjectGuide = {
   purpose: string;
@@ -58,6 +61,8 @@ export type WorkspaceData = {
   milestones: Array<{ id: string; key?: string; title: string; due_at: string; status: string }>;
   tasks: WorkspaceTask[];
   checkedInToday: boolean;
+  /** The hours this person last picked at check-in. */
+  availability?: { slots: Slot[]; set_on: string } | null;
   results: Array<{ project_instance_id: string; total: number; passed: boolean }>;
   guide?: ProjectGuide;
   roadmap?: Array<{ level: number; title: string; brief: string; length_days: number }>;
@@ -81,4 +86,4 @@ export const useWorkspace = (enabled = true) =>
   });
 
 export const memberName = (m: TeamMember | undefined) =>
-  !m ? "Unassigned" : m.is_standin ? "AI stand-in" : (m.profile?.full_name ?? "Teammate");
+  !m ? "Unassigned" : m.is_standin ? "AI teammate" : (m.profile?.full_name ?? "Teammate");

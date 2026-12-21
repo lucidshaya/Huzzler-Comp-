@@ -63,7 +63,7 @@ export function TeamTree({ members, teamName }: { members: TreeMember[]; teamNam
           <div className="text-xs text-muted-foreground">
             {focus.role}
             {focus.isStandin
-              ? " · Huzzler AI stand-in: does this role's tasks until a real teammate joins"
+              ? " · Huzzler AI stand-in: does this role's tasks, about a day each, until a real teammate joins"
               : ""}
           </div>
           {focus.owns?.length ? (
@@ -101,9 +101,11 @@ function Node({
       >
         {m.isStandin ? <Bot className="h-6 w-6" /> : initials(m.name)}
       </div>
-      <div className="max-w-[110px] text-center">
-        <div className="truncate font-display text-xs font-bold">{m.isYou ? "You" : m.name}</div>
-        <div className="truncate text-[10px] text-muted-foreground">{m.role}</div>
+      <div className="max-w-[140px] text-center">
+        <div className="truncate font-display text-sm font-bold">{m.isYou ? "You" : m.name}</div>
+        <div className="mt-0.5 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">
+          {m.role}
+        </div>
       </div>
     </button>
   );

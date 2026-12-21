@@ -63,8 +63,8 @@ export function TaskChecklist({
       <CardTitle
         icon={ListChecks}
         aside={
-          <span className="text-sm font-bold">
-            {done}/{total} done
+          <span className="font-display text-lg font-bold">
+            {done} of {total} done
           </span>
         }
       >
@@ -85,7 +85,7 @@ export function TaskChecklist({
           return (
             <li key={s.id}>
               <label
-                className={`flex gap-3 rounded-xl border p-3 transition-colors ${on ? "border-[color:var(--brand-green)]/40 bg-[color:var(--brand-green)]/5" : isNext ? "border-primary/50 bg-primary/5" : "border-border"} ${editable ? "cursor-pointer hover:border-primary" : ""}`}
+                className={`flex gap-3 rounded-xl border p-3 transition-colors ${on ? "border-[#15803d]/40 bg-[#15803d]/10" : isNext ? "border-primary/50 bg-primary/5" : "border-border"} ${editable ? "cursor-pointer hover:border-primary" : ""}`}
               >
                 <input
                   type="checkbox"
@@ -96,13 +96,13 @@ export function TaskChecklist({
                 />
                 <span
                   aria-hidden
-                  className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary ${on ? "border-[color:var(--brand-green)] bg-[color:var(--brand-green)] text-white" : "border-muted-foreground/40"}`}
+                  className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary ${on ? "border-[#15803d] bg-[#15803d] text-white" : "border-muted-foreground/70"}`}
                 >
                   {on && <Check className="h-4 w-4" strokeWidth={3} />}
                 </span>
                 <span className="min-w-0">
                   <span
-                    className={`block text-[15px] font-semibold leading-snug ${on ? "text-muted-foreground line-through" : ""}`}
+                    className={`block text-base font-semibold leading-snug ${on ? "text-muted-foreground" : ""}`}
                   >
                     {i + 1}. {s.text}
                   </span>

@@ -240,7 +240,7 @@ async function main() {
   } else bad("no task assigned to user 1");
   await expect2xx(pm.token, "daily check-in", "/checkins", "POST", { yesterday: "Read the brief", today: "Write the spec", blockers: "" });
   const dup = await call(pm.token, "/checkins", "POST", { yesterday: "x x", today: "y y" });
-  dup.status === 409 ? ok("duplicate check-in rejected") : bad("duplicate check-in allowed", dup.status);
+  dup.status === 200 ? ok("checking in again updates today") : bad("second check-in failed", dup.status);
   const msg = await expect2xx(pm.token, "send chat message", "/team/messages", "POST", { body: "Hello team 👋" });
   const msgs = await expect2xx(tw.token, "teammate reads chat", "/team/messages");
   msgs?.some?.((x: any) => x.id === msg?.id) ? ok("message visible to teammate") : bad("message not visible to teammate");

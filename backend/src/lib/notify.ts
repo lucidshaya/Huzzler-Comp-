@@ -11,6 +11,7 @@ const MILESTONE_EMAILS: Record<string, { label: string; path: string }> = {
   "offers.new": { label: "See your offers", path: "/opportunities" },
   "offers.expiring": { label: "Choose an offer", path: "/opportunities" },
   "team.placed": { label: "Meet your squad", path: "/workspace?tab=squad" },
+  "task.ready": { label: "Start your task", path: "/workspace" },
   "project.result": { label: "See your grades", path: "/workspace" },
   "project.remediation": { label: "Open your workspace", path: "/workspace" },
   "appeal.resolved": { label: "See the answer", path: "/results" },
@@ -119,7 +120,8 @@ export function later(work: Promise<unknown>) {
 /** In-app notification to every active staff member who handles support. */
 export async function notifyStaff(type: string, title: string, body: string, data: Record<string, unknown> = {}) {
   const { data: staff } = await db.from("profiles").select("id").in("app_role", ["admin", "moderator"]).is("deleted_at", null);
-  if (!staff?.length) return;
+  if (!staff?.length) return false;
   const { error } = await db.from("notifications").insert(staff.map((s) => ({ user_id: s.id, type, title, body, data })));
   if (error) logger.error({ err: error, type }, "staff notification insert failed");
+  return !error;
 }

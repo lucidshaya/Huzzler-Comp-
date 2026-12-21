@@ -1,13 +1,16 @@
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  BookOpen,
+  Building2,
   CheckCircle2,
   ChevronDown,
   Circle,
   ClipboardCheck,
   Compass,
   Flag,
+  GraduationCap,
   Lightbulb,
   Map as MapIcon,
   Scale,
@@ -17,22 +20,71 @@ import {
 import { roleName } from "@/lib/journey";
 import { memberName, type TeamData, type WorkspaceData } from "@/lib/team";
 import { Card, fmtDate, Pill } from "@/components/app/ui";
+import { Modal } from "@/components/app/Modal";
 
 type Team = NonNullable<TeamData>;
 type Workspace = NonNullable<WorkspaceData>;
 
-/**
- * The full project brief on the Board: what the squad is building and why, what done looks like,
- * each person's part and its hand-offs, how to work through the milestones, how to submit and how
- * it's graded, and where this project sits in the five.
- */
+/** The first couple of sentences, whole. */
+function opening(text: string, max = 260) {
+  const parts = text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [text];
+  let out = "";
+  for (const s of parts.slice(0, 2)) if (!out || out.length + s.length <= max) out += s;
+  return out.trim();
+}
+
+/** The short brief: what, your job, by when. The full one opens in a pop-up. */
 export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; myId: string }) {
+  const [open, setOpen] = useState(false);
+  const project = ws.project!;
+  const mine = ws.tasks.filter((t) => t.assignee_id === myId);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <Card>
+      <h2 className="font-display text-xl font-bold">The short brief</h2>
+      <p className="mt-2 text-[17px] leading-relaxed">{opening(project.template.brief)}</p>
+      <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-primary/10 p-4">
+          <dt className="text-sm font-semibold text-muted-foreground">
+            Your job as {roleName(team.myRole)}
+          </dt>
+          <dd className="mt-1 text-base font-bold leading-snug">
+            {mine.length
+              ? mine.map((t) => t.title).join(", then ")
+              : "Ask your PM how you can help"}
+          </dd>
+        </div>
+        <div className="rounded-xl bg-muted/60 p-4">
+          <dt className="text-sm font-semibold text-muted-foreground">Finish by</dt>
+          <dd className="mt-1 text-base font-bold leading-snug">{fmtDate(project.due_at)}</dd>
+        </div>
+      </dl>
+      <button type="button" onClick={() => setOpen(true)} className="btn-duo-outline mt-4 !py-2.5">
+        <BookOpen className="h-5 w-5" /> Read the full brief
+      </button>
+      {open && (
+        <Modal
+          wide
+          title={project.template.title}
+          subtitle={`Project ${project.level} of 5 · due ${fmtDate(project.due_at)}`}
+          onClose={close}
+        >
+          <FullBrief team={team} ws={ws} myId={myId} />
+        </Modal>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * The full project brief. Three plain answers stay open: what you're building, what your job
+ * is, and when you're finished. Everything else is one click away.
+ */
+function FullBrief({ team, ws, myId }: { team: Team; ws: Workspace; myId: string }) {
   const project = ws.project!;
   const g = ws.guide;
   const persona = team.team.persona;
   const level = project.level;
-  // Project 1 is where people need the whole picture; later briefs open collapsed below the top.
-  const openAll = level === 1;
 
   const taskById = new Map(ws.tasks.map((t) => [t.id, t]));
   const owner = (t: (typeof ws.tasks)[number]) => {
@@ -44,61 +96,12 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
   const mine = ws.tasks.filter((t) => t.assignee_id === myId);
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-            Project {level} of 5 · {project.template.length_days ?? "?"} days · due{" "}
-            {fmtDate(project.due_at)}
-          </div>
-          <h2 className="mt-1 font-display text-xl font-bold">{project.template.title}</h2>
-        </div>
-        <Pill tone="primary">Project brief</Pill>
-      </div>
-
-      <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
-        <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-          The company
-        </div>
-        <p className="mt-1 text-sm">
-          <b>{persona.name}</b>: {persona.mission}
-        </p>
-        {persona.product_brief && (
-          <p className="mt-1 text-sm text-muted-foreground">{persona.product_brief}</p>
-        )}
-        {persona.culture && (
-          <p className="mt-1 text-xs text-muted-foreground">How they work: {persona.culture}</p>
-        )}
-      </div>
-
+    <div className="[&>details:first-child]:mt-0 [&>details:first-child]:border-0 [&>details:first-child]:pt-0">
       <Section icon={Compass} title="What you're building" open>
-        <p className="whitespace-pre-line text-[15px] leading-relaxed">{project.template.brief}</p>
-        {g && <p className="mt-2 text-sm text-muted-foreground">{g.purpose}</p>}
+        <p className="whitespace-pre-line text-base leading-7">{project.template.brief}</p>
       </Section>
 
-      {g && (
-        <Section icon={Flag} title="What you're trying to achieve" open>
-          <Bullets items={g.goals} />
-          <div className="mt-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-            You've finished when
-          </div>
-          <ul className="mt-1.5 flex flex-col gap-1.5">
-            {g.done.map((d) => (
-              <li key={d} className="flex gap-2 text-sm">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--brand-green)]" />
-                {d}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {g.skills.map((s) => (
-              <Pill key={s}>{s}</Pill>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      <Section icon={Users} title={`Your part as ${roleName(team.myRole)}`} open>
+      <Section icon={Users} title={`Your job: ${roleName(team.myRole)}`} open>
         {mine.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No tasks are assigned to you in this project yet. Ask your PM in Squad chat how you can
@@ -131,11 +134,11 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
                     </span>
                   </div>
                   {t.description && (
-                    <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>
+                    <p className="mt-1.5 text-[15px] leading-relaxed">{t.description}</p>
                   )}
                   {waitsOn.length > 0 && (
                     <p className="mt-2 text-sm">
-                      <b>Starts from:</b>{" "}
+                      <b>You need first:</b>{" "}
                       {waitsOn
                         .map(
                           (x) => `${x.title} (${owner(x)}${x.status === "done" ? ", ready" : ""})`,
@@ -145,7 +148,7 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
                   )}
                   {feeds.length > 0 && (
                     <p className="mt-1 text-sm">
-                      <b>Hand off to:</b>{" "}
+                      <b>Then it goes to:</b>{" "}
                       {feeds.map((x) => `${owner(x)} for ${x.title}`).join(", ")}
                     </p>
                   )}
@@ -157,7 +160,44 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
       </Section>
 
       {g && (
-        <Section icon={MapIcon} title="How you'll work together" open={openAll}>
+        <Section icon={Flag} title="You're finished when" open>
+          <ul className="flex flex-col gap-2.5">
+            {g.done.map((d) => (
+              <li key={d} className="flex gap-2.5 text-base">
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-primary" />
+                {d}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {g && (
+        <Section icon={GraduationCap} title="What you'll learn">
+          <p className="text-[15px] leading-relaxed">{g.purpose}</p>
+          <div className="mt-3">
+            <Bullets items={g.goals} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {g.skills.map((x) => (
+              <Pill key={x}>{x}</Pill>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section icon={Building2} title={`About ${persona.name}`}>
+        <p className="text-[15px] leading-relaxed">{persona.mission}</p>
+        {persona.product_brief && (
+          <p className="mt-1 text-[15px] leading-relaxed">{persona.product_brief}</p>
+        )}
+        {persona.culture && (
+          <p className="mt-1 text-sm text-muted-foreground">How they work: {persona.culture}</p>
+        )}
+      </Section>
+
+      {g && (
+        <Section icon={MapIcon} title="The plan, step by step">
           <ol className="flex flex-col gap-2">
             {ws.milestones.map((m, i) => {
               const phase = g.phases.find((p) => p.milestone === m.key) ?? g.phases[i];
@@ -187,7 +227,7 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
       )}
 
       {g && (
-        <Section icon={Upload} title="How to submit your work" open={openAll}>
+        <Section icon={Upload} title="How to submit your work">
           <ol className="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed">
             {g.how_to_submit.map((s) => (
               <li key={s}>{s}</li>
@@ -197,7 +237,7 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
       )}
 
       {g && (
-        <Section icon={Scale} title="How it's graded" open={openAll}>
+        <Section icon={Scale} title="How it's graded">
           <Bullets items={g.grading} />
           <p className="mt-2 text-sm">
             You need <b>{g.pass_mark}%</b> overall to pass the project.
@@ -207,13 +247,13 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
       )}
 
       {g && (
-        <Section icon={Lightbulb} title="Tips for this project" open={openAll}>
+        <Section icon={Lightbulb} title="Tips for this project">
           <Bullets items={g.tips} />
         </Section>
       )}
 
       {(ws.roadmap?.length ?? 0) > 0 && (
-        <Section icon={ClipboardCheck} title="Your five projects" open={openAll}>
+        <Section icon={ClipboardCheck} title="Your five projects">
           <ol className="flex flex-col gap-2">
             {ws.roadmap!.map((r) => {
               const now = r.level === level;
@@ -253,7 +293,7 @@ export function ProjectBrief({ team, ws, myId }: { team: Team; ws: Workspace; my
           </p>
         </Section>
       )}
-    </Card>
+    </div>
   );
 }
 
