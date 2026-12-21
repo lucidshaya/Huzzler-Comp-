@@ -3,7 +3,7 @@ import { checkAge } from "../src/domain/age.js";
 import { canTransition } from "../src/domain/journey.js";
 import { onboardingOutcome, peerScore, projectTotal, weightedRubricScore, isBorderline, reliabilityScore } from "../src/domain/grading.js";
 import { gradeMcq, gradeRanking, gradeSeededIssues, gradeNumeric, gradeSjt, compareResultSets } from "../src/domain/autograde.js";
-import { formTeams, type Candidate } from "../src/domain/matching.js";
+import { formTeams, repeatedRole, tidySeats, type Candidate, type SquadSeat } from "../src/domain/matching.js";
 
 describe("age", () => {
   const today = new Date("2026-10-18T00:00:00Z");
@@ -102,7 +102,7 @@ describe("squad matching", () => {
     const pool = [c("u1", "product_manager"), c("u2", "software_engineer"), c("u3", "software_engineer"), c("u4", "uiux_designer"), c("u5", "qa_engineer"), c("u6", "technical_writer")];
     const teams = formTeams(pool, template, compat);
     expect(teams).toHaveLength(1);
-    expect(teams[0].members).toHaveLength(6);
+    expect(teams[0].members.map((m) => m.userId).sort()).toEqual(["u1", "u2", "u4", "u5", "u6"]); // one engineer, though the template says 2
     expect(teams[0].missingRoles).toEqual([]);
   });
   it("waits when a required role is missing and stand-ins are not allowed", () => {
@@ -110,7 +110,7 @@ describe("squad matching", () => {
   });
   it("starts with gaps when stand-ins are allowed", () => {
     const teams = formTeams([c("u1", "product_manager"), c("u2", "software_engineer")], template, compat, { allowStandins: () => true });
-    expect(teams[0].missingRoles.sort()).toEqual(["qa_engineer", "software_engineer", "uiux_designer"]);
+    expect(teams[0].missingRoles.sort()).toEqual(["qa_engineer", "uiux_designer"]);
   });
   it("excludes incompatible roles", () => {
     const teams = formTeams([c("u1", "data_analyst")], template, compat, { allowStandins: () => true });
@@ -120,5 +120,22 @@ describe("squad matching", () => {
     const pool = [c("u1", "product_manager"), c("u2", "software_engineer", { scoreBand: 9 }), c("u3", "software_engineer"), c("u4", "software_engineer"), c("u5", "uiux_designer"), c("u6", "qa_engineer")];
     const ids = formTeams(pool, template, compat)[0].members.map((m) => m.userId);
     expect(ids).not.toContain("u2");
+  });
+  it("never puts two of the same role in a squad", () => {
+    const pool = ["software_engineer", "software_engineer", "software_engineer", "product_manager", "product_manager", "uiux_designer", "qa_engineer"].map((r, i) => c(`u${i + 1}`, r));
+    for (const t of formTeams(pool, template, compat, { allowStandins: () => true, minRealMembers: 1 })) expect(repeatedRole([...t.members.map((m) => m.roleId), ...t.missingRoles])).toBeNull();
+  });
+  const seat = (id: string, role_id: string, user_id: string | null, is_standin: boolean, day: number): SquadSeat => ({ id, role_id, user_id, is_standin, joined_at: `2026-12-0${day}` });
+  it("tidies a seat left by a deleted account into the real person's", () => {
+    const { drop, toStandin, clash } = tidySeats([seat("ghost", "software_engineer", null, false, 1), seat("ada", "software_engineer", "u", false, 5), seat("ux", "uiux_designer", null, true, 1)]);
+    expect(drop.map((x) => [x.seat.id, x.keep.id])).toEqual([["ghost", "ada"]]);
+    expect(toStandin).toEqual([]);
+    expect(clash).toEqual([]);
+  });
+  it("hands a lone deleted account's seat to an AI teammate, and never drops a real person", () => {
+    expect(tidySeats([seat("ghost", "qa_engineer", null, false, 1)]).toStandin.map((s) => s.id)).toEqual(["ghost"]);
+    const two = tidySeats([seat("a", "qa_engineer", "u1", false, 1), seat("b", "qa_engineer", "u2", false, 2), seat("c", "qa_engineer", null, true, 3)]);
+    expect(two.clash).toEqual(["qa_engineer"]);
+    expect(two.drop.map((x) => x.seat.id)).toEqual(["c"]);
   });
 });

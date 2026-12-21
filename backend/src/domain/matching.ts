@@ -16,6 +16,38 @@ export type SquadTemplate = { required: Record<string, number>; optional: string
 
 export type FormedTeam = { archetypeId: string; members: Candidate[]; missingRoles: string[] };
 
+/** A squad has one person per role. Older templates in the database still ask for two of some roles. */
+export const onePerRole = (template: SquadTemplate): SquadTemplate => ({
+  ...template,
+  required: Object.fromEntries(Object.keys(template.required).map((role) => [role, 1])),
+  optional: [...new Set(template.optional)].filter((role) => !(role in template.required)),
+});
+
+/** The first role that appears twice, if any. */
+export const repeatedRole = (roles: string[]) => roles.find((r, i) => roles.indexOf(r) !== i) ?? null;
+
+export type SquadSeat = { id: string; role_id: string; user_id: string | null; is_standin: boolean; joined_at: string };
+
+/**
+ * What to change so each role is held once: `drop` hands a seat's open work to `keep`; `toStandin`
+ * are seats whose account is gone (no person, not marked as AI) that an AI teammate takes over.
+ * Real people are never dropped here: `clash` lists roles two of them hold, for staff to sort out.
+ */
+export function tidySeats(seats: SquadSeat[]) {
+  const drop: Array<{ seat: SquadSeat; keep: SquadSeat }> = [];
+  const toStandin: SquadSeat[] = [];
+  const clash: string[] = [];
+  for (const role of new Set(seats.map((s) => s.role_id))) {
+    const held = seats.filter((s) => s.role_id === role).sort((a, b) => a.joined_at.localeCompare(b.joined_at));
+    const people = held.filter((s) => s.user_id);
+    if (people.length > 1) clash.push(role);
+    const keep = people[0] ?? held.find((s) => s.is_standin) ?? held[0];
+    for (const seat of held) if (seat !== keep && !seat.user_id) drop.push({ seat, keep });
+    if (!keep.user_id && !keep.is_standin) toStandin.push(keep);
+  }
+  return { drop, toStandin, clash };
+}
+
 /** Distance between two candidates: keep skill levels, time zones and availability close. */
 export function distance(a: Candidate, b: Candidate): number {
   return Math.abs(a.scoreBand - b.scoreBand) * 3 + (a.tzBand === b.tzBand ? 0 : 2) + Math.abs(a.hoursPerWeek - b.hoursPerWeek) / 5;
@@ -29,10 +61,11 @@ export function distance(a: Candidate, b: Candidate): number {
  */
 export function formTeams(
   pool: Candidate[],
-  template: SquadTemplate,
+  squad: SquadTemplate,
   compatible: Set<string>,
   opts: { allowStandins?: (seed: Candidate) => boolean; minRealMembers?: number } = {},
 ): FormedTeam[] {
+  const template = onePerRole(squad);
   const maxSize = Math.min(template.max_size ?? MAX_TEAM_SIZE, MAX_TEAM_SIZE);
   const remaining = pool
     .filter((c) => compatible.has(c.roleId))

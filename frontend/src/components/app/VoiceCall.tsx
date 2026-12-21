@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   CheckCircle2,
+  Construction,
   Download,
   Mic,
   MicOff,
@@ -320,6 +321,13 @@ function CallScreen({ roleId, onClose }: { roleId: string; onClose: () => void }
                 : (PHASE_TEXT[phase] ?? "AI teammate")}
           </p>
         </div>
+
+        {(phase === "setup" || inCall) && (
+          <p className="flex w-full items-start gap-2.5 rounded-2xl border border-[color:var(--gold)] bg-[color:var(--gold)]/15 px-4 py-3 text-sm">
+            <Construction className="mt-0.5 h-4 w-4 shrink-0" />
+            Voice call is in development and is being improved. You can still make calls.
+          </p>
+        )}
 
         {phase === "setup" && (
           <div className="flex w-full flex-col gap-5">

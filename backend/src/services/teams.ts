@@ -2,7 +2,7 @@ import { db, must, ok } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
 import { notify } from "../lib/notify.js";
 import { render } from "../lib/templates.js";
-import { distance, formTeams, tzBandOf, type Candidate, type FormedTeam, type SquadTemplate } from "../domain/matching.js";
+import { distance, formTeams, onePerRole, repeatedRole, tidySeats, tzBandOf, type Candidate, type FormedTeam, type SquadTemplate } from "../domain/matching.js";
 import { chooseOpenSeat, chooseSquad, type AiDecision, type PersonSummary } from "../ai/matching.js";
 import { STANDIN_AFTER_HOURS, ARCHETYPE_IDS, MAX_TEAM_SIZE } from "../domain/constants.js";
 import { projectStatus } from "../domain/journey.js";
@@ -144,6 +144,8 @@ export async function runMatching() {
 }
 
 export async function createTeam(archetypeId: string, members: Candidate[], missingRoles: string[], names: Map<string, string>, ai?: AiDecision) {
+  const twice = repeatedRole([...members.map((m) => m.roleId), ...missingRoles]);
+  if (twice) throw new Error(`A squad can't have two of the same role (${twice}).`);
   const { data: offer } = await db.from("offers").select("persona_id, cohort_id").eq("user_id", members[0].userId).eq("status", "accepted").single();
   const { data: persona } = await db.from("company_personas").select("name, mission").eq("id", offer!.persona_id).single();
   const band = members.reduce((s, m) => s + m.scoreBand, 0) / members.length;
@@ -204,9 +206,15 @@ export async function createTeam(archetypeId: string, members: Candidate[], miss
 
 type Seat = { id: string; team_id: string; role_id: string; teams: { archetype_id: string; score_band: number | null; current_level: number; status: string } | null };
 
+/** Takes a stand-in's seat. False when someone else took it a moment earlier, so it's never filled twice. */
+async function claimSeat(seat: Seat) {
+  const { data } = await db.from("team_members").update({ status: "replaced", left_at: new Date().toISOString() }).eq("id", seat.id).eq("status", "active").select("id");
+  return Boolean(data?.length);
+}
+
 /** Puts a waiting candidate into a stand-in's seat and hands over the stand-in's open tasks. */
-async function fillSeat(seat: Seat, cand: Candidate) {
-  await db.from("team_members").update({ status: "replaced", left_at: new Date().toISOString() }).eq("id", seat.id);
+async function fillSeat(seat: Seat, cand: Candidate): Promise<boolean> {
+  if (!(await claimSeat(seat))) return false;
   const member = must(await db.from("team_members").insert({ team_id: seat.team_id, user_id: cand.userId, role_id: seat.role_id }).select().single(), "member");
   await db.from("team_tasks").update({ assignee_id: cand.userId, assignee_member_id: member.id }).eq("assignee_member_id", seat.id).neq("status", "done");
   // Whatever the stand-in had only started is a fresh task for the new person.
@@ -232,6 +240,7 @@ async function fillSeat(seat: Seat, cand: Candidate) {
     ],
     confidence: 0.8,
   });
+  return true;
 }
 
 const openSeatsQuery = () =>
@@ -247,8 +256,7 @@ export async function backfillStandins() {
   for (const cand of pool.sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime())) {
     const seat = await bestSeat(cand.roleId, { archetypeId: cand.archetypeId, scoreBand: cand.scoreBand, isTest: cand.isTest });
     if (!seat) continue;
-    await fillSeat(seat, cand);
-    filled++;
+    if (await fillSeat(seat, cand)) filled++;
   }
   return filled;
 }
@@ -274,9 +282,14 @@ const isTestUser = async (userId: string) => Boolean((await db.from("profiles").
  * squad), preferring the same company type, the given project level, and the closest score band.
  */
 async function bestSeat(roleId: string, prefer: { archetypeId?: string; level?: number; scoreBand?: number; excludeTeam?: string; isTest?: boolean }) {
-  const [{ data: seats }, counts] = await Promise.all([openSeatsQuery().eq("role_id", roleId), realCounts(Boolean(prefer.isTest))]);
+  const [{ data: seats }, counts, { data: holders }] = await Promise.all([
+    openSeatsQuery().eq("role_id", roleId),
+    realCounts(Boolean(prefer.isTest)),
+    db.from("team_members").select("team_id").eq("role_id", roleId).eq("status", "active").eq("is_standin", false),
+  ]);
+  const held = new Set((holders ?? []).map((h) => h.team_id)); // a real person already has this role there
   const options = ((seats ?? []) as unknown as Seat[]).filter(
-    (x) => x.teams?.status === "active" && x.team_id !== prefer.excludeTeam && (counts.get(x.team_id) ?? 0) > 0 && (prefer.level === undefined || x.teams.current_level === prefer.level),
+    (x) => x.teams?.status === "active" && !held.has(x.team_id) && x.team_id !== prefer.excludeTeam && (counts.get(x.team_id) ?? 0) > 0 && (prefer.level === undefined || x.teams.current_level === prefer.level),
   );
   const rank = (x: Seat) => [
     -(counts.get(x.team_id) ?? 0),
@@ -291,11 +304,11 @@ async function bestSeat(roleId: string, prefer: { archetypeId?: string; level?: 
 }
 
 /** Moves an already-placed person into a stand-in seat on another squad (same project level). */
-async function moveIntoSeat(seat: Seat, userId: string, fromTeam: string | null, why: string) {
+async function moveIntoSeat(seat: Seat, userId: string, fromTeam: string | null, why: string): Promise<boolean> {
+  if (!(await claimSeat(seat))) return false;
   if (fromTeam) {
     await db.from("team_members").update({ status: "left", left_at: new Date().toISOString() }).eq("team_id", fromTeam).eq("user_id", userId).eq("status", "active");
   }
-  await db.from("team_members").update({ status: "replaced", left_at: new Date().toISOString() }).eq("id", seat.id);
   const member = must(await db.from("team_members").insert({ team_id: seat.team_id, user_id: userId, role_id: seat.role_id }).select().single(), "member");
   await db.from("team_tasks").update({ assignee_id: userId, assignee_member_id: member.id }).eq("assignee_member_id", seat.id).neq("status", "done");
   // Whatever the stand-in had only started is a fresh task for the new person.
@@ -316,6 +329,7 @@ async function moveIntoSeat(seat: Seat, userId: string, fromTeam: string | null,
     ],
     confidence: 0.85,
   });
+  return true;
 }
 
 /**
@@ -334,10 +348,7 @@ export async function ensureSeated(userId: string): Promise<string | null> {
   const level = Math.max(1, levelOf(j.status));
   const isTest = await isTestUser(userId);
   const seat = (await bestSeat(role, { level, isTest })) ?? (await bestSeat(role, { isTest }));
-  if (seat) {
-    await moveIntoSeat(seat, userId, null, "They were placed but had no active squad.");
-    return seat.team_id;
-  }
+  if (seat && (await moveIntoSeat(seat, userId, null, "They were placed but had no active squad."))) return seat.team_id;
   // No seat anywhere: a new squad for the company they accepted, stand-ins in the other seats.
   const { data: offer } = await db.from("offers").select("archetype_id, role_id").eq("user_id", userId).eq("status", "accepted").order("responded_at", { ascending: false }).limit(1).maybeSingle();
   if (!offer) return null;
@@ -368,6 +379,49 @@ async function dedupeMemberships() {
   }
 }
 
+/**
+ * Keeps every active squad to one member per role, and gives seats whose account is gone to an AI
+ * teammate. Open work in the current project moves to whoever keeps the role.
+ */
+export async function tidyRoles() {
+  const { data, error } = await db.from("team_members").select("id, team_id, role_id, user_id, is_standin, joined_at, teams:team_id(status)").eq("status", "active");
+  if (error) throw new Error(`tidy roles: ${error.message}`);
+  const byTeam = new Map<string, any[]>();
+  for (const m of (data ?? []) as any[]) if (m.teams?.status === "active") byTeam.set(m.team_id, [...(byTeam.get(m.team_id) ?? []), m]);
+  const names = await roleNames();
+  let changed = 0;
+  for (const [teamId, seats] of byTeam) {
+    const { drop, toStandin, clash } = tidySeats(seats);
+    for (const role of clash) logger.error({ teamId, role }, "two real people hold the same role in one squad");
+    for (const seat of toStandin) await db.from("team_members").update({ is_standin: true, standin_name: `Huzzler stand-in (${names.get(seat.role_id)})` }).eq("id", seat.id);
+    if (drop.length) {
+      const { data: pi } = await db.from("project_instances").select("id, due_at").eq("team_id", teamId).eq("status", "active").order("level", { ascending: false }).limit(1).maybeSingle();
+      for (const { seat, keep } of drop) {
+        await db.from("team_members").update({ status: "left", left_at: new Date().toISOString() }).eq("id", seat.id).eq("status", "active");
+        if (!pi) continue;
+        const { data: open } = await db.from("team_tasks").select("id, title, due_at").eq("project_instance_id", pi.id).eq("assignee_member_id", seat.id).neq("status", "done");
+        // At least three days for work that arrives late, without passing the project's deadline.
+        const soonest = Math.min(Date.now() + 3 * 86_400_000, new Date(pi.due_at).getTime());
+        for (const t of open ?? []) {
+          const due = new Date(Math.max(t.due_at ? new Date(t.due_at).getTime() : 0, soonest)).toISOString();
+          await db.from("team_tasks").update({ assignee_id: keep.user_id, assignee_member_id: keep.id, status: "todo", due_at: due }).eq("id", t.id);
+        }
+        if (open?.length) {
+          const list = open.map((t) => `"${t.title}"`).join(", ");
+          await postSystemMessage(teamId, `Each role now has one person. ${list} moved to the squad's ${names.get(seat.role_id) ?? "teammate"}.`);
+          if (keep.user_id) await notify(keep.user_id, "task.assigned", "You have a new task", `${list} is now yours, because you're the only ${names.get(seat.role_id)} in the squad.`);
+        }
+      }
+    }
+    if (drop.length || toStandin.length) {
+      changed += drop.length + toStandin.length;
+      await enqueue("standin_work", { teamId });
+    }
+  }
+  if (changed) logger.info({ changed }, "squad roles tidied");
+  return changed;
+}
+
 /** Closes a squad nobody real is left in (its stand-ins and open project go with it). */
 async function disbandIfEmpty(teamId: string) {
   const { count } = await db.from("team_members").select("id", { count: "exact", head: true }).eq("team_id", teamId).eq("status", "active").eq("is_standin", false);
@@ -391,6 +445,7 @@ const levelOf = (status: string) => (status.startsWith("PROJECT_") ? Number(stat
 export async function consolidateSquads() {
   let moved = 0;
   await dedupeMemberships();
+  await tidyRoles();
   const { data: placed } = await db.from("user_journey").select("user_id, status").in("status", PLACED_STATES);
   const { data: active } = await db.from("team_members").select("user_id, team_id, role_id, joined_at").eq("status", "active").eq("is_standin", false);
   const teamOf = new Map((active ?? []).map((m) => [m.user_id, m]));
@@ -415,7 +470,7 @@ export async function consolidateSquads() {
     if (!solo?.user_id) continue;
     const seat = await bestSeat(solo.role_id, { level: t.current_level, archetypeId: t.archetype_id, excludeTeam: t.id, isTest: await isTestUser(solo.user_id) });
     if (!seat || !seat.teams || seat.teams.current_level !== t.current_level) continue;
-    await moveIntoSeat(seat, solo.user_id, t.id, "They were the only real person in their squad; this squad already has real people at the same project.");
+    if (!(await moveIntoSeat(seat, solo.user_id, t.id, "They were the only real person in their squad; this squad already has real people at the same project."))) continue;
     await disbandIfEmpty(t.id);
     moved++;
   }
@@ -440,10 +495,7 @@ export async function placeNow(userId: string): Promise<string | null> {
 
   // A stand-in seat on a squad that already has real people comes first, whatever the company type.
   const seat = await bestSeat(me.roleId, { archetypeId: me.archetypeId, scoreBand: me.scoreBand, isTest: me.isTest });
-  if (seat) {
-    await fillSeat(seat, me);
-    return seat.team_id;
-  }
+  if (seat && (await fillSeat(seat, me))) return seat.team_id;
 
   await runMatching();
   const matched = await activeTeamOf(userId);
@@ -472,7 +524,8 @@ export async function removeMember(userId: string, reason: string, opts: { journ
   const { data: m } = await db.from("team_members").select("*").eq("user_id", userId).eq("status", "active").order("joined_at", { ascending: false }).limit(1).maybeSingle();
   if (!m) return;
   const names = await roleNames();
-  await db.from("team_members").update({ status: reason === "lapsed" ? "lapsed" : "removed", left_at: new Date().toISOString() }).eq("id", m.id);
+  const { data: left } = await db.from("team_members").update({ status: reason === "lapsed" ? "lapsed" : "removed", left_at: new Date().toISOString() }).eq("id", m.id).eq("status", "active").select("id");
+  if (!left?.length) return; // already removed by another run: one stand-in is enough
   const standin = must(
     await db.from("team_members").insert({ team_id: m.team_id, user_id: null, role_id: m.role_id, is_standin: true, standin_name: `Huzzler stand-in (${names.get(m.role_id)})` }).select().single(),
     "standin",
@@ -514,7 +567,7 @@ export async function assertTeamMember(userId: string, teamId: string) {
  */
 async function joinOpenSeat(me: Candidate, template: SquadTemplate): Promise<string | null> {
   const maxSize = Math.min(template.max_size ?? MAX_TEAM_SIZE, MAX_TEAM_SIZE);
-  if (!template.optional.includes(me.roleId)) return null;
+  if (!onePerRole(template).optional.includes(me.roleId)) return null;
   const { data: teams } = await db
     .from("teams")
     .select("id, name, score_band, current_level, members:team_members(id, user_id, role_id, is_standin, status, profile:user_id(is_test))")

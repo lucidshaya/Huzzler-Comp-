@@ -1,3 +1,4 @@
+import { onePerRole, repeatedRole } from "../domain/matching.js";
 import { z } from "zod";
 import { db, must } from "../lib/supabase.js";
 import { logger } from "../lib/logger.js";
@@ -94,7 +95,7 @@ Rules:
 export async function createBrief(actorId: string, input: BriefInput) {
   const { data: tpl } = await db.from("squad_templates").select("template").eq("archetype_id", input.archetype_id).eq("active", true).order("version", { ascending: false }).limit(1).maybeSingle();
   if (!tpl) throw badRequest("Unknown company type.");
-  const template = tpl.template as { required: Record<string, number>; optional: string[] };
+  const template = onePerRole(tpl.template as SquadTemplate);
   const roles = [...Object.keys(template.required), ...template.optional];
   const days = input.timeline_weeks * 7;
 
@@ -262,6 +263,9 @@ export async function draftSquad(actorId: string, archetypeId: string, userIds: 
   const allowed = new Set([...Object.keys(template.required), ...template.optional]);
   const off = chosen.find((c) => !allowed.has(c.roleId));
   if (off) throw badRequest(`${off.roleId.replace("_", " ")} isn't a role in this company type's squad.`);
+
+  const twice = repeatedRole(chosen.map((c) => c.roleId));
+  if (twice) throw badRequest(`A squad can only have one ${twice.replace(/_/g, " ")}. Pick one of them.`);
 
   const need = { ...template.required };
   for (const c of chosen) if (need[c.roleId]) need[c.roleId]--;
