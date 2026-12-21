@@ -14,6 +14,7 @@ import {
 import { roleName } from "@/lib/journey";
 import { memberName, type TeamData, type WorkspaceData, type WorkspaceTask } from "@/lib/team";
 import { Card, fmtDate } from "@/components/app/ui";
+import { CallButton } from "@/components/app/VoiceCall";
 
 type Team = NonNullable<TeamData>;
 type Workspace = NonNullable<WorkspaceData>;
@@ -184,7 +185,10 @@ export function WhatsNext({
             >
               <MessageSquare className="h-4 w-4" /> Message the squad
             </Link>
-            {team.members.filter((m) => m.user_id).length > 1 && (
+            {!first.assignee_id && (
+              <CallButton roleId={first.role_id} label={`Call the ${roleName(first.role_id)}`} />
+            )}
+            {first.assignee_id && (
               <a
                 href="https://meet.google.com/new"
                 target="_blank"

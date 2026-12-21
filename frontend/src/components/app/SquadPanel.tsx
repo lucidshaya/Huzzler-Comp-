@@ -12,6 +12,7 @@ import {
 import { roleName } from "@/lib/journey";
 import { memberName, type TeamMember } from "@/lib/team";
 import { Card } from "./ui";
+import { CallButton } from "./VoiceCall";
 
 type Checkin = {
   id: string;
@@ -31,7 +32,15 @@ const initials = (n: string) =>
     .toUpperCase();
 
 /** Who's on the squad, when they're free this week, and the best time for a call. */
-export function SquadPanel({ members, myId }: { members: TeamMember[]; myId: string }) {
+export function SquadPanel({
+  members,
+  myId,
+  readOnly,
+}: {
+  members: TeamMember[];
+  myId: string;
+  readOnly: boolean;
+}) {
   const { data } = useQuery({
     queryKey: ["team", "checkins"],
     queryFn: () => api<Checkin[]>("/team/checkins"),
@@ -65,7 +74,7 @@ export function SquadPanel({ members, myId }: { members: TeamMember[]; myId: str
             </>
           ) : real.length < 2 ? (
             <span className="text-muted-foreground">
-              Your teammates are AI for now. Message them any time in chat.
+              Your teammates are AI for now, so call or message them any time.
             </span>
           ) : (
             <span className="text-muted-foreground">
@@ -118,6 +127,11 @@ export function SquadPanel({ members, myId }: { members: TeamMember[]; myId: str
                     </div>
                   )}
                 </div>
+                {m.is_standin && !readOnly && (
+                  <span className="ml-auto self-center">
+                    <CallButton roleId={m.role_id} />
+                  </span>
+                )}
               </li>
             );
           })}

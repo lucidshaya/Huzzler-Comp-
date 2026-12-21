@@ -259,7 +259,7 @@ function Workspace() {
               </details>
             )}
           </div>
-          <SquadPanel members={t.members} myId={me.user.id} />
+          <SquadPanel members={t.members} myId={me.user.id} readOnly={lapsed} />
         </div>
       )}
 

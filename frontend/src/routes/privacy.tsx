@@ -35,8 +35,9 @@ const SECTIONS: LegalSection[] = [
           <strong>Guardian:</strong> a parent or guardian's name and contact, if you are under 18.
         </li>
         <li>
-          <strong>Your work:</strong> test answers, deliverables, check-ins, squad chat, meeting
-          notes, peer reviews, grades and support messages.
+          <strong>Your work:</strong> test answers, deliverables, check-ins, squad chat, the text of
+          calls with AI teammates (never the audio), meeting notes, peer reviews, grades and support
+          messages.
         </li>
         <li>
           <strong>Payments:</strong> the plan, amount and Paystack reference. Paystack handles card

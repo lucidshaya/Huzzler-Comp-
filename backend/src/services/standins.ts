@@ -48,7 +48,7 @@ const strip = (s: string, tag: string) => s.replace(new RegExp(`</?${tag}[^>]*>`
 type Seat = { id: string; role_id: string; standin_name: string | null };
 
 /** Plan decisions from the team's approved meetings in this project, newest first. */
-async function meetingDecisions(projectId: string) {
+export async function meetingDecisions(projectId: string) {
   const { data } = await db.from("team_meetings").select("title, held_at, proposal").eq("project_instance_id", projectId).eq("status", "applied").order("held_at", { ascending: false }).limit(3);
   return (data ?? [])
     .map((m: any) => `${m.title} (${String(m.held_at).slice(0, 10)}): ${m.proposal?.summary ?? ""}${(m.proposal?.decisions ?? []).length ? `\nDecisions: ${(m.proposal.decisions as string[]).join("; ")}` : ""}`)

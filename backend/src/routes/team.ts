@@ -9,6 +9,7 @@ import { listOffers, respondToOffer, restoreOffer } from "../services/offers.js"
 import { CanvasInput, RunInput, runTool, saveCanvas, workstationState } from "../services/workstation.js";
 import { myTeam, assertTeamMember } from "../services/teams.js";
 import { standinReply } from "../services/standins.js";
+import { CallEndInput, CallStartInput, callTerms, callTurn, CallTurnInput, endCall, startCall } from "../services/calls.js";
 import { parseAvailability } from "../domain/availability.js";
 import { later } from "../lib/notify.js";
 import { checkStep } from "../services/checklists.js";
@@ -74,6 +75,12 @@ teamRouter.post("/team/messages", h(async (req) => {
   later(standinReply(team.team!.id, body));
   return data;
 }));
+
+// Voice calls with an AI teammate.
+teamRouter.get("/calls/terms", h(async (req) => callTerms(uid(req))));
+teamRouter.post("/calls", h(async (req) => startCall(uid(req), parse(CallStartInput, req.body).role_id)));
+teamRouter.post("/calls/:id/turns", h(async (req) => callTurn(uid(req), parse(z.string().uuid(), req.params.id), parse(CallTurnInput, req.body).text)));
+teamRouter.post("/calls/:id/end", h(async (req) => endCall(uid(req), parse(z.string().uuid(), req.params.id), parse(CallEndInput, req.body).share_notes)));
 
 teamRouter.post("/team/meetings", h(async (req) =>
   addMeeting(uid(req), parse(z.object({
