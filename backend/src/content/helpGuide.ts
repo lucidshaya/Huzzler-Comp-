@@ -5,12 +5,13 @@ export const PLATFORM_GUIDE = `## How Huzzler works
 Huzzler gives early-career tech talent real work experience: onboarding tests, a practice internship offer, a squad of real teammates in other roles, five projects and a certificate. The Platform tutorial page in the menu walks through all of it with a full platform tour video and short guides. Every page also has a blue "Tutorial video" button at the top that plays the guide for that part of the platform.
 
 Stages, in order:
-1. Set up your profile: name, phone and field. You can switch field for free until you pay, and once more before you pass onboarding.
-2. Choose a plan on Begin onboarding: ₦5,000 once for the full journey with 6 months of access, or ₦2,500 a month, paid through Paystack (card, transfer or USSD). Under 18s need a parent or guardian to approve first.
-3. Onboarding tests (menu: Onboarding tests): five timed tests in your field. Answers save as you go, with breaks allowed between tests. Pass with 70% overall and no test under 50%. Three attempts: if you don't pass, retake the tests under 70% right away, then once more after 7 days. Passing scores carry over.
-4. Opportunities (menu: Opportunities): after passing you get 1–3 practice internship offers from fictional companies. Accept one within 72 hours to be matched into a squad.
-5. Squad projects (menu: Team workspace): five projects, each harder than the last, ending with a demo day. 70% passes a project.
-6. Certificate (menu: Certificate): pass all five projects with at least 2 peer reviews each (in squads with fewer than 3 real people, one from each real teammate; AI stand-ins don't review), verify your ID in Profile → Account & privacy, and have no open integrity flags. Staff check IDs and you get an email with the result.
+1. Set up your profile: name, phone and field. You can switch field freely until your tests start, and once more before you pass onboarding.
+2. Begin onboarding: read the rules and accept the consents. Under 18s need a parent or guardian to approve first. The dashboard and the onboarding tests are free.
+3. Onboarding tests (menu: Onboarding tests), free: five timed tests in your field. Answers save as you go, with breaks allowed between tests. Pass with 70% overall and no test under 50%. Three attempts: if you don't pass, retake the tests under 70% right away, then once more after 7 days. Passing scores carry over.
+4. Choose a plan (menu: Choose a plan, or Begin onboarding) to move on: ₦5,000 once for the full journey with 6 months of access, or ₦2,500 a month, paid through Paystack (card, transfer or USSD). You can pay before or after the tests. A plan unlocks Opportunities, the Team workspace, tokens and the Certificate.
+5. Opportunities (menu: Opportunities): after passing and choosing a plan you get 1–3 practice internship offers from fictional companies. Accept one within 72 hours to be matched into a squad.
+6. Squad projects (menu: Team workspace): five projects, each harder than the last, ending with a demo day. 70% passes a project.
+7. Certificate (menu: Certificate): pass all five projects with at least 2 peer reviews each (in squads with fewer than 3 real people, one from each real teammate; AI stand-ins don't review), verify your ID in Profile → Account & privacy, and have no open integrity flags. Staff check IDs and you get an email with the result.
 
 Starting a project in the Team workspace:
 - The Squad tab shows your teammates, team chat and meeting notes. The project brief and your tasks are in the workspace; open a task to read its brief, due date and hints.

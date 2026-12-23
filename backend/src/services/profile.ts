@@ -18,8 +18,8 @@ export async function completeProfile(
 ) {
   const j = await getJourney(userId);
   const current = await getProfile(userId);
-  // DOB is locked once paid (the guardian decision depends on it).
-  if (current.dob && current.dob !== input.dob && hasPaidAccess(j.status)) throw forbidden("Date of birth can't be changed after payment.");
+  // DOB is locked once the tests start (the guardian decision depends on it).
+  if (current.dob && current.dob !== input.dob && hasPaidAccess(j.status)) throw forbidden("Date of birth can't be changed after your onboarding tests start.");
 
   const age = checkAge(new Date(input.dob));
   if (!age.allowed) throw badRequest(age.reason, "AGE_BLOCKED");

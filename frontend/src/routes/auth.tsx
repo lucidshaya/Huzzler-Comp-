@@ -385,7 +385,7 @@ function AuthPage() {
               >
                 Privacy Policy
               </a>{" "}
-              and AI grading notice before you pay.
+              and AI grading notice before your onboarding tests.
             </p>
           )}
         </div>

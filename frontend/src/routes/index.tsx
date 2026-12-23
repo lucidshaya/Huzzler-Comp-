@@ -423,7 +423,7 @@ function Index() {
               {
                 n: "01",
                 title: "Pick your role",
-                body: "Choose one of 8 roles, explore the full dashboard preview, then begin onboarding.",
+                body: "Choose one of 8 roles, explore the dashboard, then take your onboarding tests free.",
                 Icon: Target,
               },
               {
@@ -669,8 +669,8 @@ function Index() {
             One price. <span className="text-primary">The whole journey.</span>
           </h2>
           <p className="mt-4 text-lg text-charcoal/70">
-            Sign up and explore the full dashboard preview free. Pay when you begin onboarding, by
-            card, bank transfer or USSD through Paystack.
+            Sign up, explore the dashboard and take your onboarding tests free. Pay when you're
+            ready to move on, by card, bank transfer or USSD through Paystack.
           </p>
         </div>
         <div className="mt-10 grid gap-6 md:grid-cols-2">
@@ -725,7 +725,7 @@ function Index() {
           ))}
         </div>
         <p className="mt-6 text-sm text-charcoal/60">
-          Ages 17+. Users aged 17 need a parent or guardian's consent before paying. Offers are
+          Ages 17+. Users aged 17 need a parent or guardian's consent before starting. Offers are
           simulated internships, not job offers.
         </p>
         <div className="card-duo mt-8 flex flex-col items-start gap-5 border-2 !border-primary p-8 md:flex-row md:items-center md:justify-between">
@@ -751,8 +751,8 @@ function Index() {
             Ready to earn your <span className="text-primary">first real experience?</span>
           </h2>
           <p className="mt-4 text-lg text-charcoal/70 max-w-xl mx-auto relative">
-            Explore the full dashboard preview free. When you're ready, the whole journey is ₦5,000
-            one-time or ₦2,500 a month.
+            Explore the dashboard and take the onboarding tests free. When you're ready, the whole
+            journey is ₦5,000 one-time or ₦2,500 a month.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3 relative">
             <a href="/auth?mode=signup" className="btn-duo">

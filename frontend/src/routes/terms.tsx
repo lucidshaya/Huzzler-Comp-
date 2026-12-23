@@ -80,8 +80,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         You can get a full refund within 48 hours of paying, as long as you haven't started an
-        onboarding test. Ask from Billing or Help &amp; support. After that, payments are
-        non-refundable except where the law requires otherwise or we decide to make an exception.
+        onboarding test since paying or accepted an opportunity. Ask from Billing or Help &amp;
+        support. After that, payments are non-refundable except where the law requires otherwise or
+        we decide to make an exception.
       </p>
     ),
   },
@@ -91,8 +92,9 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          Your plan includes three attempts at the onboarding tests. To pass you need 70% overall
-          and at least 50% on every test.
+          The onboarding tests are free, with three attempts. You choose a plan when you're ready to
+          move on to opportunities, a team workspace and your certificate. To pass you need 70%
+          overall and at least 50% on every test.
         </p>
         <p>
           Some open-ended work is graded against a rubric with AI assistance. The platform, not the

@@ -15,7 +15,8 @@ const EDGES: Partial<Record<JourneyStatus, JourneyStatus[]>> = {
   PREVIEW: ["ONBOARDING_STARTED"],
   ONBOARDING_STARTED: ["GUARDIAN_PENDING", "PAYMENT_PENDING"],
   GUARDIAN_PENDING: ["PAYMENT_PENDING"],
-  PAYMENT_PENDING: ["PAID"],
+  // Onboarding tests are free: PAYMENT_PENDING can start them without paying (payment comes after).
+  PAYMENT_PENDING: ["PAID", "TESTING"],
   PAID: ["TESTING", "PAYMENT_PENDING"], // back to PAYMENT_PENDING only on refund
   TESTING: ["TESTS_PASSED", "TESTS_FAILED"],
   TESTS_FAILED: ["TESTING"],
@@ -35,8 +36,27 @@ export const PAID_STATUSES: JourneyStatus[] = [
   "PAID", "TESTING", "TESTS_PASSED", "TESTS_FAILED", "OFFER_PENDING", "PLACED", ...PROJECTS,
 ];
 
-/** Statuses at or beyond payment: used to decide preview vs real dashboard. */
+/**
+ * Statuses at or beyond the onboarding tests. The tests are free, so this no longer means
+ * "has paid": use isPaid for that. Still right for locking field and date of birth.
+ */
 export const hasPaidAccess = (s: JourneyStatus) => PAID_STATUSES.includes(s) || s === "CERTIFIED";
+
+/** Reached only by paying (or by paying earlier, under the old pay-first flow). */
+const AFTER_PAYMENT: JourneyStatus[] = ["PAID", "OFFER_PENDING", "PLACED", ...PROJECTS, "CERTIFIED"];
+/** Free-test statuses: paid only when a plan is on file. */
+const FREE_TEST_STATUSES: JourneyStatus[] = ["TESTING", "TESTS_PASSED", "TESTS_FAILED"];
+
+/** Has a plan: unlocks opportunities, squads, projects, tokens and the certificate. */
+export const isPaid = (s: JourneyStatus, planId: string | null | undefined) =>
+  AFTER_PAYMENT.includes(s) || (FREE_TEST_STATUSES.includes(s) && Boolean(planId));
+
+/** May open the free onboarding tests (minors reach PAYMENT_PENDING only after guardian consent). */
+export const canUseTests = (s: JourneyStatus) => s === "PAYMENT_PENDING" || PAID_STATUSES.includes(s) || s === "CERTIFIED";
+
+/** Payment can be taken now: before or after the free tests, without a plan yet. */
+export const paymentDue = (s: JourneyStatus, planId: string | null | undefined) =>
+  s === "PAYMENT_PENDING" || (FREE_TEST_STATUSES.includes(s) && !planId);
 
 export function canTransition(from: JourneyStatus, to: JourneyStatus, resume?: JourneyStatus | null): boolean {
   if (from === to) return false;

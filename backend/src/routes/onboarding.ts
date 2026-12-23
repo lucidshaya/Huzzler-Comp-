@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
 import { h, parse, uid } from "./util.js";
-import { requirePaidAccess } from "../middleware/auth.js";
+import { requireTestAccess } from "../middleware/auth.js";
 import { startAttempt, attemptOverview, getTest, startTest, saveDraft, submitTest, runCode, attemptResults, fileAppeal, answerFollowUp } from "../services/onboarding.js";
 
 export const onboardingRouter = Router();
-onboardingRouter.use(requirePaidAccess);
+onboardingRouter.use(requireTestAccess);
 
 const testNo = (v: string) => parse(z.coerce.number().int().min(1).max(5), v);
 

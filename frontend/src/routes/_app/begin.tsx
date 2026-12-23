@@ -2,16 +2,18 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import {
+  ArrowRight,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
-  CreditCard,
   Mail,
   ShieldCheck,
   Timer,
   Users,
 } from "lucide-react";
-import { api, naira } from "@/lib/api";
-import { hasPaid, roleName, useMe, useRefreshMe } from "@/lib/journey";
+import { api } from "@/lib/api";
+import { isPaid, roleName, testsOpen, useMe, useRefreshMe } from "@/lib/journey";
+import { PlanPicker } from "@/components/app/UnlockPlan";
 import {
   Card,
   CardTitle,
@@ -109,13 +111,52 @@ function Begin() {
   if (!me) return null;
   const s = me.journey.status;
 
-  if (hasPaid(s)) {
+  const paid = isPaid(me);
+
+  if (paid && s !== "LAPSED") {
     return (
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <PageHeader chip="Onboarding" title="You're all set." body="Your plan is active." />
-        <Link to="/tests" className="btn-duo self-start">
-          Go to your tests
+        <Link to="/dashboard" className="btn-duo self-start">
+          Go to your dashboard
         </Link>
+      </div>
+    );
+  }
+
+  if (s === "LAPSED") {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <PageHeader
+          chip="Billing"
+          title="Renew your plan"
+          body="Your work is saved. Renew to pick up where you left off."
+        />
+        <PlanPicker />
+      </div>
+    );
+  }
+
+  // Consents (and guardian approval) done: the tests are open and free; a plan is for afterwards.
+  if (testsOpen(s)) {
+    const passed = s === "TESTS_PASSED" || s === "OFFER_PENDING";
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <PageHeader
+          chip={`${roleName(me.profile.role_id)} · Onboarding`}
+          title={passed ? "Choose a plan to move on" : "Your onboarding tests are free"}
+          body={
+            passed
+              ? "You passed onboarding. A plan unlocks your opportunities, a squad and your certificate."
+              : "Take all five tests without paying. Choose a plan when you're ready to move on."
+          }
+        />
+        <BeginSteps status={s} minor={me.profile.is_minor} />
+        {!passed && <FreeTestsCard status={s} />}
+        <PlanPicker
+          title={passed ? "Choose your plan" : "Choose a plan (now or after your tests)"}
+          intro="A plan unlocks opportunities, your team workspace and your certificate."
+        />
       </div>
     );
   }
@@ -125,7 +166,7 @@ function Begin() {
       <PageHeader
         chip={`${roleName(me.profile.role_id)} · Onboarding`}
         title="Begin onboarding"
-        body="Read how onboarding works, accept the consents, then choose a plan."
+        body="Read how onboarding works and accept the consents. Then take your tests free."
       />
       <BeginSteps status={s} minor={me.profile.is_minor} />
       <RulesCard />
@@ -134,18 +175,43 @@ function Begin() {
         s === "PREVIEW" ||
         s === "ONBOARDING_STARTED") && <ConsentsStep onDone={refresh} />}
       {s === "GUARDIAN_PENDING" && <GuardianStep />}
-      {(s === "PAYMENT_PENDING" || s === "LAPSED") && <PlanStep />}
     </div>
   );
 }
 
+function FreeTestsCard({ status }: { status: string }) {
+  const started = status !== "PAYMENT_PENDING";
+  return (
+    <div className="card-duo flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6">
+      <div className="flex items-start gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-[color:var(--text-color-primary)]">
+          <ClipboardCheck className="h-5 w-5" />
+        </span>
+        <div>
+          <div className="font-display text-lg font-bold">
+            {started ? "Carry on with your tests" : "Start your 5 onboarding tests"}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Free, timed, and saved as you go. You get three attempts.
+          </p>
+        </div>
+      </div>
+      <Link to="/tests" className="btn-duo shrink-0">
+        {started ? "Go to my tests" : "Start free tests"} <ArrowRight className="h-4 w-4" />
+      </Link>
+    </div>
+  );
+}
+
+const PASSED = ["TESTS_PASSED", "OFFER_PENDING"];
+
 function BeginSteps({ status, minor }: { status: string; minor: boolean }) {
+  const open = testsOpen(status as Parameters<typeof testsOpen>[0]);
   const steps = [
-    { label: "Consents", done: ["GUARDIAN_PENDING", "PAYMENT_PENDING", "LAPSED"].includes(status) },
-    ...(minor
-      ? [{ label: "Guardian approval", done: ["PAYMENT_PENDING", "LAPSED"].includes(status) }]
-      : []),
-    { label: "Payment", done: false },
+    { label: "Consents", done: status === "GUARDIAN_PENDING" || open },
+    ...(minor ? [{ label: "Guardian approval", done: open }] : []),
+    { label: "Free tests", done: PASSED.includes(status) },
+    { label: "Plan", done: false },
   ];
   const current = steps.findIndex((x) => !x.done);
   return (
@@ -316,8 +382,8 @@ function GuardianStep() {
     <Card>
       <CardTitle icon={Users}>Parent or guardian consent</CardTitle>
       <p className="mb-4 text-sm text-muted-foreground">
-        Because you're 17, a parent or guardian must approve your account before you can pay. We'll
-        email them a secure link.
+        Because you're 17, a parent or guardian must approve your account before you start your
+        tests. We'll email them a secure link.
       </p>
       {(pending || m.isSuccess) && (
         <Notice tone="success">
@@ -381,70 +447,6 @@ function GuardianStep() {
           </button>
         </div>
       </form>
-    </Card>
-  );
-}
-
-function PlanStep() {
-  const [plan, setPlan] = useState<"one_time" | "monthly">("one_time");
-  const m = useMutation({
-    mutationFn: () => api<{ authorization_url: string }>("/billing/initialize", { body: { plan } }),
-    // Paystack's hosted checkout supports card, bank transfer and USSD; the server verifies on return.
-    onSuccess: (r) => (window.location.href = r.authorization_url),
-  });
-  const plans = [
-    {
-      id: "one_time" as const,
-      name: "One-time",
-      kobo: 500000,
-      per: "once",
-      note: "Full journey to certification. 6 months of access.",
-      badge: "Best value",
-    },
-    {
-      id: "monthly" as const,
-      name: "Monthly",
-      kobo: 250000,
-      per: "/ month",
-      note: "Same features while active. Cancel any time.",
-    },
-  ];
-  return (
-    <Card>
-      <CardTitle icon={CreditCard}>Choose your plan</CardTitle>
-      <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Plan">
-        {plans.map((p) => (
-          <button
-            key={p.id}
-            role="radio"
-            aria-checked={plan === p.id}
-            onClick={() => setPlan(p.id)}
-            className={`relative rounded-2xl border-2 p-5 text-left transition-all ${plan === p.id ? "border-primary ring-4 ring-primary/15" : "border-border hover:border-primary/60"}`}
-          >
-            {p.badge && <span className="chip absolute right-4 top-4">{p.badge}</span>}
-            <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-              {p.name}
-            </div>
-            <div className="mt-2 flex items-baseline gap-1">
-              <span className="font-display text-3xl font-bold">{naira(p.kobo)}</span>
-              <span className="text-sm text-muted-foreground">{p.per}</span>
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">{p.note}</p>
-          </button>
-        ))}
-      </div>
-      <p className="mt-4 text-xs text-muted-foreground">
-        Pay securely with Paystack by card, bank transfer or USSD. Refunds: full refund within 48
-        hours if you haven't started a test.
-      </p>
-      <div className="mt-4 flex flex-col gap-3">
-        <ErrorNote error={m.error} />
-        <button disabled={m.isPending} onClick={() => m.mutate()} className="btn-duo self-end">
-          {m.isPending
-            ? "Opening Paystack…"
-            : `Pay ${naira(plans.find((p) => p.id === plan)!.kobo)}`}
-        </button>
-      </div>
     </Card>
   );
 }

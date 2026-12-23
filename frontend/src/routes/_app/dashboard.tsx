@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { UnlockBanner } from "@/components/app/UnlockPlan";
 import { RefreshButton } from "@/components/app/RefreshButton";
 import {
   ArrowRight,
@@ -22,7 +23,8 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import {
-  hasPaid,
+  isPaid,
+  testsOpen,
   MILESTONES,
   nextStep,
   onTeam,
@@ -58,11 +60,12 @@ export const Route = createFileRoute("/_app/dashboard")({
 function Dashboard() {
   const { data: me } = useMe();
   if (!me) return null;
-  const paid = hasPaid(me.journey.status) || me.journey.status === "LAPSED";
-  return paid ? <RealDashboard me={me} /> : <PreviewDashboard me={me} />;
+  // The real dashboard opens with the free tests; before that, a preview with sample data.
+  const real = testsOpen(me.journey.status) || me.journey.status === "LAPSED";
+  return real ? <RealDashboard me={me} /> : <PreviewDashboard me={me} />;
 }
 
-function NextStepCard({ me }: { me: Me }) {
+function NextStepCard({ me, noAction }: { me: Me; noAction?: boolean }) {
   const step = nextStep(me);
   return (
     <div className="card-duo relative overflow-hidden p-5 md:p-6">
@@ -75,9 +78,11 @@ function NextStepCard({ me }: { me: Me }) {
           <div className="mt-1 font-display text-xl font-bold md:text-2xl">{step.label}</div>
           <p className="mt-1 text-sm text-muted-foreground">{step.hint}</p>
         </div>
-        <Link to={step.to} className="btn-duo shrink-0">
-          {step.label} <ArrowRight className="h-4 w-4" />
-        </Link>
+        {!noAction && (
+          <Link to={step.to} className="btn-duo shrink-0">
+            {step.label} <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
       </div>
       <JourneyRail me={me} />
     </div>
@@ -85,7 +90,7 @@ function NextStepCard({ me }: { me: Me }) {
 }
 
 function JourneyRail({ me }: { me: Me }) {
-  const reached = MILESTONES.map((m) => m.reached(me.journey.status));
+  const reached = MILESTONES.map((m) => m.reached(me.journey.status, me));
   const pct = (reached.filter(Boolean).length / MILESTONES.length) * 100;
   return (
     <div className="relative mt-6">
@@ -155,7 +160,7 @@ function PreviewDashboard({ me }: { me: Me }) {
       <PageHeader
         chip={`${roleName(me.profile.role_id)} · Preview`}
         title="This is what your Huzzler journey looks like."
-        body="Everything below is sample data so you can see how it works. Begin onboarding to make it yours."
+        body="Everything below is sample data so you can see how it works. Begin onboarding to take your tests free."
         actions={<DashboardActions />}
       />
       <Notice>
@@ -283,7 +288,9 @@ function RealDashboard({ me }: { me: Me }) {
         title={`Hi ${me.profile.full_name?.split(" ")[0] ?? "there"} 👋`}
         actions={<DashboardActions />}
       />
-      <NextStepCard me={me} />
+      {!isPaid(me) && s !== "LAPSED" && <UnlockBanner passed={s === "TESTS_PASSED"} />}
+      {/* Passed but unpaid: the banner above already carries the "Choose a plan" button. */}
+      <NextStepCard me={me} noAction={!isPaid(me) && s === "TESTS_PASSED"} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={ClipboardCheck} label="Tests graded" value={`${testsDone}/5`} />

@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { db } from "../lib/supabase.js";
 import { adminMfaRequired } from "../config/env.js";
 import { HttpError, forbidden } from "../lib/errors.js";
-import { hasPaidAccess, type JourneyStatus } from "../domain/journey.js";
+import { canUseTests, isPaid, type JourneyStatus } from "../domain/journey.js";
 
 export type AuthedUser = { id: string; email: string | null; appRole: string; aal: string };
 declare global {
@@ -77,14 +77,30 @@ export const requireRole =
     next();
   };
 
+async function journeyGate(userId: string) {
+  const { data } = await db.from("user_journey").select("status, plan_id").eq("user_id", userId).single();
+  const s = data?.status as JourneyStatus;
+  if (s === "LAPSED") throw forbidden("Your plan has lapsed. Renew to continue — your work is saved.", "LAPSED");
+  if (s === "SUSPENDED") throw forbidden("Your account is suspended. Contact support.", "SUSPENDED");
+  return { status: s, planId: (data?.plan_id as string | null) ?? null };
+}
+
 /** Blocks anything that needs a paid, non-lapsed, non-suspended account. */
 export async function requirePaidAccess(req: Request, _res: Response, next: NextFunction) {
   try {
-    const { data } = await db.from("user_journey").select("status").eq("user_id", req.user!.id).single();
-    const s = data?.status as JourneyStatus;
-    if (s === "LAPSED") throw forbidden("Your plan has lapsed. Renew to continue — your work is saved.", "LAPSED");
-    if (s === "SUSPENDED") throw forbidden("Your account is suspended. Contact support.", "SUSPENDED");
-    if (!hasPaidAccess(s)) throw forbidden("Begin onboarding to unlock this.", "PAYMENT_REQUIRED");
+    const j = await journeyGate(req.user!.id);
+    if (!isPaid(j.status, j.planId)) throw forbidden("Choose a plan to unlock this.", "PAYMENT_REQUIRED");
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** The onboarding tests are free: open to anyone who has begun onboarding. */
+export async function requireTestAccess(req: Request, _res: Response, next: NextFunction) {
+  try {
+    const j = await journeyGate(req.user!.id);
+    if (!canUseTests(j.status)) throw forbidden("Begin onboarding to take your free tests.", "ONBOARDING_REQUIRED");
     next();
   } catch (err) {
     next(err);

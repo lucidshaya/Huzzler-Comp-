@@ -216,7 +216,7 @@ function TestsOverview() {
       )}
       {j.status === "TESTS_FAILED" && j.attempts_used >= MAX_TEST_ATTEMPTS && (
         <Notice tone="warn">
-          You've used all {MAX_TEST_ATTEMPTS} attempts in your plan. See your feedback in{" "}
+          You've used all {MAX_TEST_ATTEMPTS} attempts. See your feedback in{" "}
           <Link to="/results" className="font-bold underline">
             Results
           </Link>

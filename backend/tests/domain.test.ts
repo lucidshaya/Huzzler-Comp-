@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { checkAge } from "../src/domain/age.js";
-import { canTransition } from "../src/domain/journey.js";
+import { canTransition, canUseTests, isPaid, paymentDue } from "../src/domain/journey.js";
 import { onboardingOutcome, peerScore, projectTotal, weightedRubricScore, isBorderline, reliabilityScore } from "../src/domain/grading.js";
 import { gradeMcq, gradeRanking, gradeSeededIssues, gradeNumeric, gradeSjt, compareResultSets } from "../src/domain/autograde.js";
 import { formTeams, repeatedRole, tidySeats, type Candidate, type SquadSeat } from "../src/domain/matching.js";
@@ -137,5 +137,30 @@ describe("squad matching", () => {
     const two = tidySeats([seat("a", "qa_engineer", "u1", false, 1), seat("b", "qa_engineer", "u2", false, 2), seat("c", "qa_engineer", null, true, 3)]);
     expect(two.clash).toEqual(["qa_engineer"]);
     expect(two.drop.map((x) => x.seat.id)).toEqual(["c"]);
+  });
+});
+
+describe("free onboarding tests, paid next steps", () => {
+  it("lets a learner start the tests before paying", () => {
+    expect(canTransition("PAYMENT_PENDING", "TESTING")).toBe(true);
+    expect(canUseTests("PAYMENT_PENDING")).toBe(true);
+    expect(canUseTests("ONBOARDING_STARTED")).toBe(false);
+    expect(canUseTests("GUARDIAN_PENDING")).toBe(false);
+  });
+  it("counts free testers as unpaid until a plan is on file", () => {
+    expect(isPaid("TESTING", null)).toBe(false);
+    expect(isPaid("TESTS_PASSED", null)).toBe(false);
+    expect(isPaid("TESTS_PASSED", "one_time")).toBe(true);
+    expect(isPaid("PAYMENT_PENDING", null)).toBe(false);
+  });
+  it("keeps everyone already past payment paid", () => {
+    for (const s of ["PAID", "OFFER_PENDING", "PLACED", "PROJECT_3", "CERTIFIED"] as const) expect(isPaid(s, null)).toBe(true);
+    expect(isPaid("LAPSED", "monthly")).toBe(false);
+  });
+  it("takes payment before or after the tests, once", () => {
+    expect(paymentDue("PAYMENT_PENDING", null)).toBe(true);
+    expect(paymentDue("TESTS_PASSED", null)).toBe(true);
+    expect(paymentDue("TESTS_PASSED", "one_time")).toBe(false);
+    expect(paymentDue("OFFER_PENDING", null)).toBe(false);
   });
 });

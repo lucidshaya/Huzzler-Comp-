@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PaidOnly } from "@/components/app/UnlockPlan";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -33,7 +34,11 @@ export const Route = createFileRoute("/_app/opportunities")({
     tab: z.enum(["offers", "active", "completed", "rejected"]).optional(),
   }),
   head: () => ({ meta: [{ title: "Opportunities · Huzzler" }] }),
-  component: Opportunities,
+  component: () => (
+    <PaidOnly title="Opportunities">
+      <Opportunities />
+    </PaidOnly>
+  ),
 });
 
 export type Opportunity = {

@@ -142,11 +142,15 @@ export function TutorialVideoButton() {
   );
 }
 
-/** Opens the platform tour once, right after payment and before the onboarding tests. */
+/** Opens the platform tour once, before the onboarding tests. */
 export function PlatformTourPopup({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (me.journey.status === "PAID" && !platformTourSeen()) setOpen(true);
+    if (
+      (me.journey.status === "PAID" || me.journey.status === "PAYMENT_PENDING") &&
+      !platformTourSeen()
+    )
+      setOpen(true);
   }, [me.journey.status]);
   if (!open) return null;
   const close = () => {

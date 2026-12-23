@@ -6,6 +6,7 @@ import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { MAX_OFFER_DECLINES, OFFER_TTL_HOURS } from "../domain/constants.js";
 import { OFFER_LETTER } from "../content/templates.js";
 import { getJourney, transition } from "./journey.js";
+import { isPaid } from "../domain/journey.js";
 import { getProfile } from "./profile.js";
 import { enqueue } from "../jobs/queue.js";
 import { recordDecision } from "../lib/decisions.js";
@@ -27,6 +28,8 @@ export async function nextCohort() {
 export async function generateOffers(userId: string) {
   const j = await getJourney(userId);
   if (j.status !== "TESTS_PASSED" && j.status !== "OFFER_PENDING") return [];
+  // Free tests: opportunities open once the learner has paid.
+  if (!isPaid(j.status, j.plan_id)) return [];
   const { data: open } = await db.from("offers").select("id").eq("user_id", userId).in("status", ["pending", "accepted"]);
   if (open?.length) return open;
 

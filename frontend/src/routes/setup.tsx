@@ -208,8 +208,8 @@ function ProfileStep({ onDone }: { onDone: () => void }) {
       </div>
       {age === 17 && (
         <Notice tone="warn">
-          Because you're 17, a parent or guardian will need to approve your account before you can
-          pay. We'll guide you through it.
+          Because you're 17, a parent or guardian will need to approve your account before you
+          start. We'll guide you through it.
         </Notice>
       )}
       <button
@@ -354,7 +354,7 @@ function FieldStep({ onDone }: { onDone: () => void }) {
         <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
           {paid
             ? `You have ${switchesLeft} free switch left before you pass onboarding.`
-            : "You can change this freely until you pay. After that, you get one free switch before passing onboarding."}
+            : "You can change this freely until your tests start. After that, you get one free switch before passing onboarding."}
         </p>
       </div>
       <ErrorNote error={error} />
@@ -386,8 +386,8 @@ function FieldStep({ onDone }: { onDone: () => void }) {
       </div>
       <div className="flex items-center justify-between gap-3">
         <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex">
-          <ShieldCheck className="h-4 w-4" /> Next you'll see a full preview of the dashboard — no
-          payment needed.
+          <ShieldCheck className="h-4 w-4" /> Next you'll see a full preview of the dashboard, and
+          the onboarding tests are free.
         </span>
         <button
           disabled={

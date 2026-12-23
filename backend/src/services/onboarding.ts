@@ -9,6 +9,7 @@ import { MAX_ATTEMPTS, PASS_MARK, RETAKE_WAIT_DAYS, TEST_WEIGHTS } from "../doma
 import { onboardingOutcome } from "../domain/grading.js";
 import { gradeMcq, gradeNumeric, gradeRanking, gradeSeededIssues, gradeSjt, compareResultSets, type AutoResult } from "../domain/autograde.js";
 import { getJourney, transition } from "./journey.js";
+import { isPaid } from "../domain/journey.js";
 import { getProfile } from "./profile.js";
 import { enqueue } from "../jobs/queue.js";
 import { gradeSubjectWithAi } from "./aiGrading.js";
@@ -98,15 +99,17 @@ export async function startAttempt(userId: string) {
   const prev = await currentAttempt(userId);
 
   // A retake that was created but never switched the journey to testing: carry on with it.
-  if (prev?.status === "in_progress" && (j.status === "PAID" || j.status === "TESTS_FAILED")) {
+  if (prev?.status === "in_progress" && (j.status === "PAID" || j.status === "PAYMENT_PENDING" || j.status === "TESTS_FAILED")) {
+    if (j.status === "PAYMENT_PENDING") await transition(userId, "TESTING", `attempt ${prev.attempt_no} resumed`);
     if (j.status === "TESTS_FAILED") await transition(userId, "TESTING", `attempt ${prev.attempt_no} resumed`);
     return prev;
   }
 
-  if (j.status === "PAID") {
+  // PAYMENT_PENDING: the tests are free, so they start before any payment.
+  if (j.status === "PAID" || j.status === "PAYMENT_PENDING") {
     if (prev) return prev;
   } else if (j.status === "TESTS_FAILED") {
-    if (j.attempts_used >= MAX_ATTEMPTS) throw forbidden("You've used all the attempts included in your plan.", "NO_ATTEMPTS_LEFT");
+    if (j.attempts_used >= MAX_ATTEMPTS) throw forbidden("You've used all your onboarding attempts.", "NO_ATTEMPTS_LEFT");
     if (j.next_attempt_at && new Date(j.next_attempt_at) > new Date()) throw forbidden(`Your retake opens on ${new Date(j.next_attempt_at).toDateString()}.`, "RETAKE_WAIT");
   } else if (j.status === "TESTING" && prev?.status === "in_progress") {
     return prev;
@@ -433,7 +436,10 @@ export async function maybeFinalizeAttempt(attemptId: string) {
   const attemptsUsed = refinalised ? Math.max(1, j.attempts_used) : j.attempts_used + 1;
   if (outcome.passed) {
     await transition(attempt.user_id, "TESTS_PASSED", `passed with ${outcome.weighted}`, { extra: { attempts_used: attemptsUsed } });
-    await notify(attempt.user_id, "onboarding.passed", "You're verified!", `You passed onboarding with ${outcome.weighted}%. Your job offers are on the way.`);
+    const nextLine = isPaid(j.status, j.plan_id)
+      ? "Your job offers are on the way."
+      : "Choose a plan to unlock opportunities, your team workspace and your certificate.";
+    await notify(attempt.user_id, "onboarding.passed", "You're verified!", `You passed onboarding with ${outcome.weighted}%. ${nextLine}`);
     await enqueue("generate_offers", { userId: attempt.user_id });
   } else {
     const canRetake = attemptsUsed < MAX_ATTEMPTS;

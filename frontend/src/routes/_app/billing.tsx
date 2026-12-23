@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Coins, CreditCard, Receipt, Sparkles } from "lucide-react";
 import { api, naira } from "@/lib/api";
-import { hasPaid, useMe } from "@/lib/journey";
+import { isPaid, useMe } from "@/lib/journey";
 import { buyTokens, fmtTokens, useWallet } from "@/lib/tokens";
 import { ButtonSpinner } from "@/components/app/Loader";
 import {
@@ -181,7 +181,7 @@ function Billing() {
         </p>
       )}
 
-      <TokensSection paid={me ? hasPaid(me.journey.status) : false} />
+      <TokensSection paid={me ? isPaid(me) : false} />
 
       <Card>
         <CardTitle icon={Receipt}>Payment history</CardTitle>

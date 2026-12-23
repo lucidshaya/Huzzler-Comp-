@@ -6,11 +6,12 @@ import { audit } from "../lib/audit.js";
 import { notify, emailUser, emailLayout } from "../lib/notify.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { GRACE_DAYS, REFUND_WINDOW_HOURS } from "../domain/constants.js";
-import { hasPaidAccess, PAID_STATUSES } from "../domain/journey.js";
+import { isPaid, PAID_STATUSES, paymentDue } from "../domain/journey.js";
 import { paystack, PaystackError, type PaystackTransaction } from "./paystack.js";
 import { HttpError } from "../lib/errors.js";
 import { getJourney, transition } from "./journey.js";
 import { getProfile } from "./profile.js";
+import { enqueue } from "../jobs/queue.js";
 import { applyTokenCharge, isTokenReference, verifyTokenPurchase } from "./tokens.js";
 
 type PlanId = "one_time" | "monthly";
@@ -40,8 +41,9 @@ export async function payerEmail(userId: string, knownEmail?: string | null): Pr
 export async function initializePayment(userId: string, planId: PlanId, knownEmail?: string | null) {
   const j = await getJourney(userId);
   const profile = await getProfile(userId);
-  const upgrading = planId === "one_time" && j.plan_id === "monthly" && hasPaidAccess(j.status);
-  if (j.status !== "PAYMENT_PENDING" && j.status !== "LAPSED" && !upgrading) {
+  const upgrading = planId === "one_time" && j.plan_id === "monthly" && isPaid(j.status, j.plan_id);
+  // Tests are free, so payment is due before or after them (until a plan is on file).
+  if (!paymentDue(j.status, j.plan_id) && j.status !== "LAPSED" && !upgrading) {
     if (j.status === "GUARDIAN_PENDING") throw forbidden("A guardian needs to approve your account before payment.", "GUARDIAN_REQUIRED");
     throw conflict("Payment isn't due right now.", "NOT_PAYMENT_PENDING");
   }
@@ -166,7 +168,16 @@ export async function applySuccessfulCharge(tx: PaystackTransaction, via: "verif
     for (const s of subs ?? []) await cancelSubscriptionRow(s).catch((err) => logger.error({ err }, "upgrade: subscription disable failed"));
   }
 
-  await notify(userId, "payment.success", "Payment received", `Your ${plan.name} plan is active. You can start your onboarding tests now.`);
+  // Passed the free tests before paying: opportunities can go out now.
+  if (j.status === "TESTS_PASSED") await enqueue("generate_offers", { userId });
+
+  const next =
+    j.status === "TESTS_PASSED"
+      ? "Your opportunities are on the way."
+      : j.status === "PAYMENT_PENDING" || j.status === "TESTING" || j.status === "TESTS_FAILED"
+        ? "Finish your onboarding tests to get your opportunities."
+        : "You're all set.";
+  await notify(userId, "payment.success", "Payment received", `Your ${plan.name} plan is active. ${next}`);
   void emailUser(userId, "Your Huzzler receipt", receiptHtml(plan.name, plan.amount_kobo, tx.reference, tx.paid_at));
   return { applied: true };
 }
@@ -175,7 +186,7 @@ const receiptHtml = (planName: string, kobo: number, ref: string, paidAt: string
   emailLayout(
     "Thanks for your payment",
     `<p>Plan: <b>${planName}</b><br/>Amount: <b>₦${(kobo / 100).toLocaleString("en-NG")}</b><br/>Reference: ${ref}<br/>Date: ${new Date(paidAt ?? Date.now()).toDateString()}</p><p>Your billing history is always on the Billing page.</p>`,
-    { label: "Start your onboarding tests", url: `${env.APP_URL}/tests` },
+    { label: "Open your dashboard", url: `${env.APP_URL}/dashboard` },
   );
 
 async function userForCustomer(customerCode: string, metaUserId?: string): Promise<string | null> {
@@ -335,15 +346,18 @@ export async function refundPayment(adminId: string, paymentId: string, reason: 
   const { data: p } = await db.from("payments").select("*").eq("id", paymentId).single();
   if (!p || p.status !== "success") throw badRequest("Only successful payments can be refunded.");
   const withinWindow = p.paid_at && Date.now() - new Date(p.paid_at).getTime() <= REFUND_WINDOW_HOURS * 3_600_000;
-  const { count } = await db.from("test_submissions").select("id", { count: "exact", head: true }).eq("user_id", p.user_id).neq("status", "not_started");
-  const eligible = withinWindow && (count ?? 0) === 0;
-  if (!eligible && !override) throw forbidden(`Outside policy (full refund within ${REFUND_WINDOW_HOURS}h if no test started). Pass override with a reason to proceed.`, "REFUND_POLICY");
+  // Tests are free and often taken before paying: only tests started after this payment count.
+  const { count } = await db.from("test_submissions").select("id", { count: "exact", head: true }).eq("user_id", p.user_id).neq("status", "not_started").gt("started_at", p.paid_at);
+  const { count: accepted } = await db.from("offers").select("id", { count: "exact", head: true }).eq("user_id", p.user_id).eq("status", "accepted");
+  const eligible = withinWindow && (count ?? 0) === 0 && (accepted ?? 0) === 0;
+  if (!eligible && !override) throw forbidden(`Outside policy (full refund within ${REFUND_WINDOW_HOURS}h if no test started since paying and no opportunity accepted). Pass override with a reason to proceed.`, "REFUND_POLICY");
 
   const r = await paystack.refund(p.paystack_transaction_id);
   ok(await db.from("refunds").insert({ payment_id: p.id, amount_kobo: p.amount_kobo, status: "processing", paystack_refund_id: r.id, reason, admin_id: adminId }), "refund insert");
   await db.from("payments").update({ status: "refunded" }).eq("id", p.id);
   const j = await getJourney(p.user_id);
   if (j.status === "PAID") await transition(p.user_id, "PAYMENT_PENDING", "refunded", { actorId: adminId, extra: { plan_id: null, access_expires_at: null } });
+  else await db.from("user_journey").update({ plan_id: null, access_expires_at: null }).eq("user_id", p.user_id);
   await audit(adminId, "payment.refund", "payment", p.id, { reason, override, eligible });
   return { ok: true };
 }

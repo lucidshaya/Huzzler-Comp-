@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PaidOnly } from "@/components/app/UnlockPlan";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Download, ExternalLink, Linkedin, Share2 } from "lucide-react";
@@ -10,7 +11,11 @@ import { hzToast } from "@/components/app/Toast";
 
 export const Route = createFileRoute("/_app/certificate")({
   head: () => ({ meta: [{ title: "Certificate · Huzzler" }] }),
-  component: Certificate,
+  component: () => (
+    <PaidOnly title="Certificate">
+      <Certificate />
+    </PaidOnly>
+  ),
 });
 
 const PASS_MARK = 70;

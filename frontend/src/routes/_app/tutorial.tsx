@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { z } from "zod";
-import { hasPaid, useMe, type JourneyStatus } from "@/lib/journey";
+import { isPaid, testsOpen, useMe, type JourneyStatus } from "@/lib/journey";
 import { markTutorialSeen } from "@/lib/tutorial";
 import { VideoCard } from "@/components/app/TutorialVideos";
 import { GUIDES, PLATFORM_TOUR } from "@/lib/tutorials";
@@ -38,23 +38,23 @@ const STEPS: Step[] = [
   {
     icon: UserRound,
     title: "Set up your profile",
-    body: "Your name, phone number and field. You can switch field for free until you pay, and once more before you pass onboarding.",
+    body: "Your name, phone number and field. You can switch field freely until your tests start, and once more before you pass onboarding.",
     to: "/profile",
     cta: "Your profile",
   },
   {
-    icon: Wallet,
-    title: "Choose a plan",
-    body: "₦5,000 once for the full journey with 6 months of access, or ₦2,500 a month. You pay through Paystack by card, transfer or USSD. If you're under 18, a parent or guardian approves your account first.",
-    to: "/begin",
-    cta: "Begin onboarding",
-  },
-  {
     icon: ClipboardCheck,
-    title: "Pass the onboarding tests",
-    body: "Five timed tests in your field. Answers save as you go, and you can take breaks between tests. You need 70% overall with no test under 50%, and you get three attempts.",
+    title: "Take the onboarding tests, free",
+    body: "Accept the rules on Begin onboarding, then take five timed tests in your field at no cost. Answers save as you go, and you can take breaks between tests. You need 70% overall with no test under 50%, and you get three attempts. If you're under 18, a parent or guardian approves your account first.",
     to: "/tests",
     cta: "Onboarding tests",
+  },
+  {
+    icon: Wallet,
+    title: "Choose a plan to move on",
+    body: "A plan unlocks opportunities, your team workspace and your certificate: ₦5,000 once for the full journey with 6 months of access, or ₦2,500 a month. You pay through Paystack by card, transfer or USSD.",
+    to: "/begin",
+    cta: "Choose a plan",
   },
   {
     icon: Briefcase,
@@ -80,7 +80,7 @@ const STEPS: Step[] = [
 ];
 
 /** Which step someone is on, from their journey status (-1: none, e.g. a paused account). */
-function currentStep(s: JourneyStatus): number {
+function currentStep(s: JourneyStatus, paid: boolean): number {
   if (
     [
       "REGISTERED",
@@ -92,8 +92,8 @@ function currentStep(s: JourneyStatus): number {
     ].includes(s)
   )
     return 1;
-  if (["PAID", "TESTING", "TESTS_FAILED"].includes(s)) return 2;
-  if (["TESTS_PASSED", "OFFER_PENDING"].includes(s)) return 3;
+  if (["PAID", "TESTING", "TESTS_FAILED"].includes(s)) return 1;
+  if (["TESTS_PASSED", "OFFER_PENDING"].includes(s)) return paid ? 3 : 2;
   if (s === "PLACED" || s.startsWith("PROJECT_")) return 4;
   if (s === "CERTIFIED") return STEPS.length;
   return -1;
@@ -143,11 +143,11 @@ const SCORE = [
 const FAQS: Array<{ q: string; a: ReactNode }> = [
   {
     q: "How much does Huzzler cost?",
-    a: "₦5,000 once for the full journey with 6 months of access, or ₦2,500 a month. Signing up and looking around is free. You pay when you begin onboarding.",
+    a: "₦5,000 once for the full journey with 6 months of access, or ₦2,500 a month. Signing up, the dashboard and the onboarding tests are free. You pay when you're ready to move on to opportunities, a squad and your certificate.",
   },
   {
     q: "Can I get a refund?",
-    a: "Yes, a full refund within 48 hours of paying, as long as you haven't started a test. Report an issue in the Payment category with your payment reference.",
+    a: "Yes, a full refund within 48 hours of paying, as long as you haven't started a test since paying or accepted an opportunity. Report an issue in the Payment category with your payment reference.",
   },
   {
     q: "I paid but my account is still locked.",
@@ -198,8 +198,8 @@ function Tutorial() {
   if (!me) return <ListPageSkeleton rows={4} label="Loading the tutorial" />;
 
   const first = me.profile.full_name?.split(" ")[0];
-  const step = currentStep(me.journey.status);
-  const next = hasPaid(me.journey.status)
+  const step = currentStep(me.journey.status, isPaid(me));
+  const next = testsOpen(me.journey.status)
     ? { to: "/dashboard", label: "Go to my dashboard" }
     : { to: "/begin", label: "Begin onboarding" };
 

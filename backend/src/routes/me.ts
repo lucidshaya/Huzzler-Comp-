@@ -10,6 +10,7 @@ import { h, parse, uid } from "./util.js";
 import { forbidden } from "../lib/errors.js";
 import { ROLE_IDS, CONSENT_VERSIONS, REQUIRED_CONSENTS } from "../domain/constants.js";
 import { getJourney } from "../services/journey.js";
+import { isPaid } from "../domain/journey.js";
 import {
   getProfile, completeProfile, chooseField, markPreviewSeen, recordConsents, currentConsents, beginOnboarding,
   requestGuardianConsent, syncPhoneVerification, profileReady,
@@ -39,7 +40,7 @@ meRouter.get(
       consents,
       guardian: guardian.data,
       unread_notifications: unread ?? 0,
-      flags: { profile_ready: profileReady(profile), require_phone_otp: env.REQUIRE_PHONE_OTP, ai_enabled: aiConfigured() },
+      flags: { profile_ready: profileReady(profile), paid: isPaid(journey.status, journey.plan_id), require_phone_otp: env.REQUIRE_PHONE_OTP, ai_enabled: aiConfigured() },
       consent_versions: CONSENT_VERSIONS,
       required_consents: REQUIRED_CONSENTS,
     };

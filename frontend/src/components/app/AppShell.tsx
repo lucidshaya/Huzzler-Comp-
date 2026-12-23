@@ -27,7 +27,7 @@ import {
 import { ThemeToggle } from "@/lib/theme";
 import { signOut as doSignOut } from "@/lib/supabase";
 import { api } from "@/lib/api";
-import { hasPaid, onTeam, roleName, STATUS_LABEL, type Me } from "@/lib/journey";
+import { isPaid, onTeam, roleName, STATUS_LABEL, testsOpen, type Me } from "@/lib/journey";
 import { fmtTokens, useWallet } from "@/lib/tokens";
 import { HuzzlerLoader } from "./Loader";
 import { HelpWidget } from "./Support";
@@ -51,23 +51,29 @@ const VERIFIED = [
 
 function navFor(me: Me): NavItem[] {
   const s = me.journey.status;
-  const paid = hasPaid(s) || s === "LAPSED";
+  // Tests are free; a plan unlocks opportunities, the workspace and the certificate.
+  const paid = isPaid(me) || s === "LAPSED";
+  const tests = testsOpen(s) || s === "LAPSED";
   return [
     { to: "/dashboard", label: "Overview", short: "Home", icon: LayoutDashboard },
-    ...(!paid ? [{ to: "/begin", label: "Begin onboarding", short: "Begin", icon: Rocket }] : []),
+    ...(!tests
+      ? [{ to: "/begin", label: "Begin onboarding", short: "Begin", icon: Rocket }]
+      : !paid
+        ? [{ to: "/begin", label: "Choose a plan", short: "Plan", icon: Rocket }]
+        : []),
     {
       to: "/tests",
       label: "Onboarding tests",
       short: "Tests",
       icon: ClipboardCheck,
-      locked: !paid,
+      locked: !tests,
     },
     {
       to: "/opportunities",
       label: "Opportunities",
       short: "Jobs",
       icon: Briefcase,
-      locked: !VERIFIED.includes(s),
+      locked: !paid || !VERIFIED.includes(s),
     },
     {
       to: "/workspace",
@@ -226,7 +232,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
               </div>
               <div className="flex items-center gap-2">
                 <TutorialVideoButton />
-                {(hasPaid(me.journey.status) || me.journey.status === "LAPSED") && <TokenChip />}
+                {(isPaid(me) || me.journey.status === "LAPSED") && <TokenChip />}
                 <Notifications unread={me.unread_notifications} />
                 <ThemeToggle />
                 <AccountMenu me={me} onSignOut={signOut} />

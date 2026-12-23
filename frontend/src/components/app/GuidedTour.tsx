@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Sparkles, X } from "lucide-react";
-import { hasPaid, type Me } from "@/lib/journey";
+import { testsOpen, type Me } from "@/lib/journey";
 import { platformTourSeen, PLATFORM_TOUR_DONE } from "@/lib/tutorials";
 
 // First-run guided tour: a spotlight glides from one part of the app to the next with a short note.
@@ -46,7 +46,7 @@ function whatsNew(me: Me): Step[] {
 }
 
 function stepsFor(me: Me): Step[] {
-  const paid = hasPaid(me.journey.status) || me.journey.status === "LAPSED";
+  const paid = testsOpen(me.journey.status) || me.journey.status === "LAPSED";
   const first = me.profile.full_name?.split(" ")[0];
   return [
     {
@@ -62,12 +62,12 @@ function stepsFor(me: Me): Step[] {
       ? {
           target: "nav-tests",
           title: "Onboarding tests",
-          body: "Five timed tests in your field. Answers autosave, and you can take breaks between tests. Pass with 70% overall.",
+          body: "Five timed tests in your field, free to take. Answers autosave, and you can take breaks between tests. Pass with 70% overall.",
         }
       : {
           target: "nav-begin",
           title: "Begin onboarding",
-          body: "Start here: pick a plan and unlock your 5 onboarding tests. You can preview everything first.",
+          body: "Start here: accept the rules, then take your 5 onboarding tests free. Choose a plan when you're ready to move on.",
         },
     {
       target: "nav-opportunities",

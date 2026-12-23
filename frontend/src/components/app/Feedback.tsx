@@ -20,7 +20,8 @@ type Resolved = {
 };
 
 const CODE_ACTIONS: Record<string, Action> = {
-  PAYMENT_REQUIRED: { label: "Begin onboarding", to: "/begin" },
+  PAYMENT_REQUIRED: { label: "Choose a plan", to: "/begin" },
+  ONBOARDING_REQUIRED: { label: "Begin onboarding", to: "/begin" },
   GUARDIAN_REQUIRED: { label: "Get guardian consent", to: "/begin" },
   NOT_PAYMENT_PENDING: { label: "Go to dashboard", to: "/dashboard" },
   CONSENTS_REQUIRED: { label: "Review consents", to: "/begin" },

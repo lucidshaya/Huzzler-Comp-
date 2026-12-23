@@ -6,7 +6,7 @@ import { audit } from "../lib/audit.js";
 import { notify, emailUser, emailLayout } from "../lib/notify.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
 import { payerEmail } from "./payments.js";
-import { hasPaidAccess, PAID_STATUSES, type JourneyStatus } from "../domain/journey.js";
+import { isPaid, PAID_STATUSES, type JourneyStatus } from "../domain/journey.js";
 import { paystack, PaystackError, type PaystackTransaction } from "./paystack.js";
 import { getJourney } from "./journey.js";
 
@@ -69,7 +69,7 @@ export async function walletSummary(userId: string) {
   return {
     balance: wallet?.balance ?? 0,
     lifetime: { purchased: wallet?.lifetime_purchased ?? 0, granted: wallet?.lifetime_granted ?? 0, spent: wallet?.lifetime_spent ?? 0 },
-    can_buy: hasPaidAccess(j.status),
+    can_buy: isPaid(j.status, j.plan_id),
     ledger: ledger ?? [],
     packs: packs ?? [],
     prices,
@@ -79,7 +79,7 @@ export async function walletSummary(userId: string) {
 
 export async function initializeTokenPurchase(userId: string, packId: string, knownEmail?: string | null) {
   const j = await getJourney(userId);
-  if (!hasPaidAccess(j.status)) throw forbidden("Tokens are for members with an active plan. Choose a plan first.", "PAYMENT_REQUIRED");
+  if (!isPaid(j.status, j.plan_id)) throw forbidden("Tokens are for members with an active plan. Choose a plan first.", "PAYMENT_REQUIRED");
   const { data: pack } = await db.from("token_packs").select("*").eq("id", packId).eq("active", true).maybeSingle();
   if (!pack) throw notFound("That token pack isn't available.");
   const email = await payerEmail(userId, knownEmail);
@@ -148,17 +148,17 @@ export async function verifyTokenPurchase(userId: string, reference: string) {
 // ---------------------------------------------------------------------------
 
 export async function poolSummary() {
-  const [{ data: pool }, { data: ledger }, { data: wallets }, { data: purchases }, { count: paidUsers }] = await Promise.all([
+  const [{ data: pool }, { data: ledger }, { data: wallets }, { data: purchases }, { data: paidRows }] = await Promise.all([
     db.from("token_pool").select("balance, lifetime_funded, lifetime_granted, updated_at").eq("id", 1).maybeSingle(),
     db.from("token_ledger").select("id, user_id, delta, balance_after, kind, label, tool, created_at, actor:actor_id(full_name, username), profile:user_id(full_name, username)").in("kind", ["pool_fund", "pool_grant", "grant", "stipend", "purchase"]).order("created_at", { ascending: false }).limit(80),
     db.from("token_wallets").select("user_id, balance, lifetime_purchased, lifetime_granted, lifetime_spent, profile:user_id(full_name, username)").order("balance", { ascending: false }).limit(50),
     db.from("token_purchases").select("reference, tokens, amount_kobo, status, paid_at, created_at, profile:user_id(full_name)").order("created_at", { ascending: false }).limit(50),
-    db.from("user_journey").select("user_id", { count: "exact", head: true }).in("status", [...PAID_STATUSES, "CERTIFIED"]),
+    db.from("user_journey").select("user_id, status, plan_id").in("status", [...PAID_STATUSES, "CERTIFIED"]),
   ]);
   const sold = (purchases ?? []).filter((p) => p.status === "success");
   return {
     pool: { balance: Number(pool?.balance ?? 0), lifetime_funded: Number(pool?.lifetime_funded ?? 0), lifetime_granted: Number(pool?.lifetime_granted ?? 0) },
-    paid_users: paidUsers ?? 0,
+    paid_users: (paidRows ?? []).filter((r) => isPaid(r.status as JourneyStatus, r.plan_id)).length,
     revenue_kobo: sold.reduce((s, p) => s + p.amount_kobo, 0),
     tokens_sold: sold.reduce((s, p) => s + p.tokens, 0),
     ledger: (ledger ?? []).filter((l) => l.user_id === null || l.kind !== "purchase"),
@@ -188,13 +188,13 @@ async function grantOne(actorId: string | null, userId: string, amount: number, 
 export async function grantTokens(actorId: string, target: { user_id?: string; all_paid?: boolean }, amount: number, note: string, ip?: string) {
   let ids: string[];
   if (target.all_paid) {
-    const { data } = await db.from("user_journey").select("user_id, profile:user_id(app_role, deleted_at)").in("status", [...PAID_STATUSES, "CERTIFIED"]);
-    ids = ((data ?? []) as any[]).filter((r) => r.profile?.app_role === "user" && !r.profile?.deleted_at).map((r) => r.user_id);
+    const { data } = await db.from("user_journey").select("user_id, status, plan_id, profile:user_id(app_role, deleted_at)").in("status", [...PAID_STATUSES, "CERTIFIED"]);
+    ids = ((data ?? []) as any[]).filter((r) => r.profile?.app_role === "user" && !r.profile?.deleted_at && isPaid(r.status, r.plan_id)).map((r) => r.user_id);
     if (!ids.length) throw badRequest("No paid members to grant to yet.");
   } else if (target.user_id) {
     const j = await getJourney(target.user_id).catch(() => null);
     if (!j) throw notFound("User not found");
-    if (!hasPaidAccess(j.status as JourneyStatus)) throw forbidden("Tokens can only go to members who have paid.", "NOT_PAID");
+    if (!isPaid(j.status as JourneyStatus, j.plan_id)) throw forbidden("Tokens can only go to members who have paid.", "NOT_PAID");
     ids = [target.user_id];
   } else {
     throw badRequest("Choose a member or 'all paid members'.");
@@ -241,10 +241,14 @@ export async function updatePrice(actorId: string, action: string, cost: number,
 
 export async function paidMembers(q: string) {
   const term = q.replace(/[%,()]/g, "").trim();
-  let query = db.from("profiles").select("id, full_name, username, journey:user_journey(status), wallet:token_wallets(balance)").eq("app_role", "user").is("deleted_at", null).limit(20);
+  let query = db.from("profiles").select("id, full_name, username, journey:user_journey(status, plan_id), wallet:token_wallets(balance)").eq("app_role", "user").is("deleted_at", null).limit(20);
   if (term) query = query.or(`full_name.ilike.%${term}%,username.ilike.%${term}%`);
   const { data } = await query;
   return ((data ?? []) as any[])
-    .map((p) => ({ id: p.id, full_name: p.full_name, username: p.username, status: (Array.isArray(p.journey) ? p.journey[0] : p.journey)?.status ?? null, balance: (Array.isArray(p.wallet) ? p.wallet[0] : p.wallet)?.balance ?? 0 }))
-    .filter((p) => p.status && hasPaidAccess(p.status));
+    .map((p) => {
+      const j = Array.isArray(p.journey) ? p.journey[0] : p.journey;
+      return { id: p.id, full_name: p.full_name, username: p.username, status: j?.status ?? null, plan_id: j?.plan_id ?? null, balance: (Array.isArray(p.wallet) ? p.wallet[0] : p.wallet)?.balance ?? 0 };
+    })
+    .filter((p) => p.status && isPaid(p.status, p.plan_id))
+    .map(({ plan_id: _plan, ...p }) => p);
 }

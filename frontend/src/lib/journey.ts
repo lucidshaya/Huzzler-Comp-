@@ -67,7 +67,13 @@ export type Me = {
   consents: Record<string, { granted: boolean; version: string; at: string }>;
   guardian: { status: string; guardian_email: string; created_at: string } | null;
   unread_notifications: number;
-  flags: { profile_ready: boolean; require_phone_otp: boolean; ai_enabled: boolean };
+  flags: {
+    profile_ready: boolean;
+    /** Has a plan (tests are free; a plan unlocks what comes after). Older servers leave it out. */
+    paid?: boolean;
+    require_phone_otp: boolean;
+    ai_enabled: boolean;
+  };
   consent_versions: Record<string, string>;
   required_consents: string[];
 };
@@ -146,7 +152,12 @@ const PAID: JourneyStatus[] = [
   "PROJECT_5",
   "CERTIFIED",
 ];
+/** At or past the onboarding tests. Tests are free now, so use isPaid to check for a plan. */
 export const hasPaid = (s: JourneyStatus) => PAID.includes(s);
+/** Has a plan: opportunities, team workspace, tokens and the certificate. */
+export const isPaid = (me: Me) => me.flags.paid ?? hasPaid(me.journey.status);
+/** May open the free onboarding tests (after consents, and guardian approval for minors). */
+export const testsOpen = (s: JourneyStatus) => s === "PAYMENT_PENDING" || hasPaid(s);
 export const projectLevel = (s: JourneyStatus) =>
   s.startsWith("PROJECT_") ? Number(s.slice(-1)) : null;
 export const onTeam = (s: JourneyStatus) => s === "PLACED" || s.startsWith("PROJECT_");
@@ -165,7 +176,7 @@ export function nextStep(me: Me): { label: string; to: string; hint: string } {
       return {
         label: "Choose your field",
         to: "/setup",
-        hint: "Pick one of 8 roles. You can change it until you pay.",
+        hint: "Pick one of 8 roles. You can change it until your tests start.",
       };
     case "FIELD_CHOSEN":
     case "PREVIEW":
@@ -173,26 +184,23 @@ export function nextStep(me: Me): { label: string; to: string; hint: string } {
       return {
         label: "Begin onboarding",
         to: "/begin",
-        hint: "See the rules, accept the consents and choose a plan.",
+        hint: "See the rules, accept the consents, then take your onboarding tests free.",
       };
     case "GUARDIAN_PENDING":
       return {
         label: "Get guardian consent",
         to: "/begin",
-        hint: "Because you're 17, a parent or guardian must approve before payment.",
+        hint: "Because you're 17, a parent or guardian must approve before you start.",
       };
     case "PAYMENT_PENDING":
-      return {
-        label: "Choose a plan and pay",
-        to: "/begin",
-        hint: "₦5,000 one-time or ₦2,500/month via Paystack.",
-      };
     case "PAID":
     case "TESTING":
       return {
         label: "Take your onboarding tests",
         to: "/tests",
-        hint: "5 tests, taken in order. Drafts save as you go.",
+        hint: isPaid(me)
+          ? "5 tests, taken in order. Drafts save as you go."
+          : "Free: 5 tests, taken in order. Drafts save as you go.",
       };
     case "TESTS_FAILED":
       return {
@@ -202,6 +210,12 @@ export function nextStep(me: Me): { label: string; to: string; hint: string } {
       };
     case "TESTS_PASSED":
     case "OFFER_PENDING":
+      if (!isPaid(me))
+        return {
+          label: "Choose a plan",
+          to: "/begin",
+          hint: "You passed! A plan unlocks your opportunities, a squad and your certificate.",
+        };
       return {
         label: "Review your opportunities",
         to: "/opportunities",
@@ -263,10 +277,9 @@ export const STATUS_LABEL: Record<JourneyStatus, string> = {
 export const MILESTONES: Array<{
   key: string;
   label: string;
-  reached: (s: JourneyStatus) => boolean;
+  reached: (s: JourneyStatus, me: Me) => boolean;
 }> = [
   { key: "field", label: "Field", reached: (s) => s !== "REGISTERED" },
-  { key: "paid", label: "Paid", reached: hasPaid },
   {
     key: "verified",
     label: "Verified",
@@ -283,6 +296,7 @@ export const MILESTONES: Array<{
         "CERTIFIED",
       ].includes(s),
   },
+  { key: "paid", label: "Plan", reached: (_s, me) => isPaid(me) },
   { key: "team", label: "Team", reached: (s) => onTeam(s) || s === "CERTIFIED" },
   { key: "p5", label: "Capstone", reached: (s) => s === "PROJECT_5" || s === "CERTIFIED" },
   { key: "cert", label: "Certified", reached: (s) => s === "CERTIFIED" },
