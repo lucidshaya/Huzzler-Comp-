@@ -1,11 +1,11 @@
 # Site visits and user totals (23 Dec 2026)
 
-## One step for the owner
-1. **Supabase SQL editor** (project `wszohrtiiwugtsehumrt`): paste and run
-   `backend/supabase/migrations/20261223000001_site_visits.sql`. Until then, My dashboard says the
-   table isn't set up and visits aren't saved.
-2. **Vercel:** huzzler-app → Analytics tab → Enable. Vercel has no API to switch it on, so it
-   can't be done from here. The tracking code is already in the site.
+## Setup
+1. **Done (23 Dec 2026):** `backend/supabase/migrations/20261223000001_site_visits.sql` was run on
+   project `wszohrtiiwugtsehumrt` through the Supabase API. The table exists, row-level security is
+   on, and the API reads it (the summary reports ready).
+2. **Still for the owner:** Vercel → huzzler-app → Analytics → Enable. Vercel has no API to switch
+   it on. The tracking code is already in the site.
 
 ## What changed
 - **Visit counting (our own):** every page change sends a small request to `POST /api/visits`.
