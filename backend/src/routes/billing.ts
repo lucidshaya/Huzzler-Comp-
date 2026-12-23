@@ -7,7 +7,11 @@ import { initializeTokenPurchase, walletSummary } from "../services/tokens.js";
 export const billingRouter = Router();
 
 billingRouter.get("/", h(async (req) => billingSummary(uid(req))));
-billingRouter.post("/initialize", h(async (req) => initializePayment(uid(req), parse(z.object({ plan: z.enum(["one_time", "monthly"]) }), req.body).plan, req.user?.email)));
+billingRouter.post("/initialize", h(async (req) => {
+  // method "transfer": monthly paid by the learner each month (transfer/USSD/card), no auto-renewal.
+  const b = parse(z.object({ plan: z.enum(["one_time", "monthly"]), method: z.enum(["card", "transfer"]).optional() }), req.body);
+  return initializePayment(uid(req), b.plan, req.user?.email, b.method ?? "card");
+}));
 billingRouter.post("/verify", h(async (req) => verifyPayment(uid(req), parse(z.object({ reference: z.string().min(5).max(100) }), req.body).reference)));
 billingRouter.post("/cancel", h(async (req) => cancelSubscription(uid(req))));
 

@@ -30,6 +30,8 @@ type Summary = {
   status: string;
   access_expires_at: string | null;
   grace_until: string | null;
+  auto_renews?: boolean;
+  can_renew?: boolean;
   subscription: {
     status: string;
     next_payment_date: string | null;
@@ -55,7 +57,10 @@ function Billing() {
   });
   const pay = useMutation({
     mutationFn: (plan: "one_time" | "monthly") =>
-      api<{ authorization_url: string }>("/billing/initialize", { body: { plan } }),
+      api<{ authorization_url: string }>("/billing/initialize", {
+        // Monthly renewals from this page are paid by hand, so transfer and USSD are offered.
+        body: plan === "monthly" ? { plan, method: "transfer" } : { plan },
+      }),
     onSuccess: (r) => (window.location.href = r.authorization_url),
   });
   const cancel = useMutation({
@@ -101,7 +106,7 @@ function Billing() {
         </Card>
         <Card>
           <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-            {data.plan_id === "monthly" ? "Renews" : "Access until"}
+            {data.plan_id === "monthly" && data.auto_renews ? "Renews" : "Access until"}
           </div>
           <div className="mt-2 font-display text-2xl font-bold">
             {fmtDate(data.subscription?.next_payment_date ?? data.access_expires_at)}
@@ -135,6 +140,15 @@ function Billing() {
                 </button>
               </>
             )}
+            {data.can_renew && !lapsed && (
+              <button
+                onClick={() => pay.mutate("monthly")}
+                disabled={pay.isPending}
+                className="btn-duo !py-2 text-sm"
+              >
+                Pay for next month ({naira(250000)})
+              </button>
+            )}
             {monthlyActive && !lapsed && (
               <>
                 <button
@@ -164,11 +178,13 @@ function Billing() {
                 </button>
               </>
             )}
-            {!lapsed && !monthlyActive && (
+            {!lapsed && !monthlyActive && !data.can_renew && (
               <span className="text-sm text-muted-foreground">
                 {me?.journey.plan_id === "one_time"
                   ? "Nothing to do — you're paid up."
-                  : "Choose a plan from Begin onboarding."}
+                  : me?.journey.plan_id === "monthly"
+                    ? "You're paid up. You can pay for next month in the last 7 days of this one."
+                    : "Choose a plan from Begin onboarding."}
               </span>
             )}
           </div>

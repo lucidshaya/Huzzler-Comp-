@@ -38,12 +38,30 @@ export async function payerEmail(userId: string, knownEmail?: string | null): Pr
 }
 
 /** Starts a Paystack checkout. Amounts always come from the plans table, never the client. */
-export async function initializePayment(userId: string, planId: PlanId, knownEmail?: string | null) {
+/** Days before a pay-yourself monthly runs out that the next month can be paid. */
+const RENEW_WINDOW_DAYS = 7;
+
+async function hasAutoRenewal(userId: string) {
+  const { data } = await db.from("subscriptions").select("id").eq("user_id", userId).in("status", ["active", "attention"]).not("paystack_subscription_code", "is", null).limit(1);
+  return Boolean(data?.length);
+}
+
+export async function initializePayment(userId: string, planId: PlanId, knownEmail?: string | null, method: "card" | "transfer" = "card") {
   const j = await getJourney(userId);
   const profile = await getProfile(userId);
   const upgrading = planId === "one_time" && j.plan_id === "monthly" && isPaid(j.status, j.plan_id);
+  // Monthly paid by hand: an ordinary one-off charge, so Paystack offers transfer and USSD too
+  // (a Paystack plan only offers card and bank, the channels it can charge again each month).
+  const manual = planId === "monthly" && method === "transfer";
+  const renewing =
+    planId === "monthly" &&
+    j.plan_id === "monthly" &&
+    isPaid(j.status, j.plan_id) &&
+    Boolean(j.access_expires_at) &&
+    new Date(j.access_expires_at!).getTime() - Date.now() < RENEW_WINDOW_DAYS * DAY &&
+    !(await hasAutoRenewal(userId));
   // Tests are free, so payment is due before or after them (until a plan is on file).
-  if (!paymentDue(j.status, j.plan_id) && j.status !== "LAPSED" && !upgrading) {
+  if (!paymentDue(j.status, j.plan_id) && j.status !== "LAPSED" && !upgrading && !renewing) {
     if (j.status === "GUARDIAN_PENDING") throw forbidden("A guardian needs to approve your account before payment.", "GUARDIAN_REQUIRED");
     throw conflict("Payment isn't due right now.", "NOT_PAYMENT_PENDING");
   }
@@ -64,8 +82,8 @@ export async function initializePayment(userId: string, planId: PlanId, knownEma
       amount: plan.amount_kobo,
       reference,
       callback_url: `${env.APP_URL}/billing/callback`,
-      metadata: { user_id: userId, plan_id: planId, upgrade: upgrading },
-      ...(planId === "monthly" ? { plan: await monthlyPlanCode() } : {}),
+      metadata: { user_id: userId, plan_id: planId, upgrade: upgrading, manual },
+      ...(planId === "monthly" && !manual ? { plan: await monthlyPlanCode() } : {}),
     });
   } catch (err) {
     // Don't leave a dangling pending payment, and tell the user something they can act on.
@@ -137,7 +155,8 @@ export async function applySuccessfulCharge(tx: PaystackTransaction, via: "verif
   const j = await getJourney(userId);
   const now = Date.now();
 
-  if (payment.plan_id === "monthly") {
+  // A pay-yourself month has no Paystack subscription behind it: it just adds 31 days below.
+  if (payment.plan_id === "monthly" && metaOf(tx).manual !== true) {
     const code = planCodeOf(tx);
     const { data: sub } = await db.from("subscriptions").select("id").eq("user_id", userId).in("status", ["active", "attention", "non_renewing"]).maybeSingle();
     if (!sub) {
@@ -287,6 +306,15 @@ async function startGrace(userId: string) {
   if (j.grace_until) return;
   const until = new Date(Date.now() + GRACE_DAYS * DAY).toISOString();
   await db.from("user_journey").update({ grace_until: until }).eq("user_id", userId);
+  if (j.plan_id === "monthly" && !(await hasAutoRenewal(userId))) {
+    await notify(userId, "billing.grace", "Your month is up", `Pay for next month within ${GRACE_DAYS} days to keep your place on your team.`);
+    await emailUser(
+      userId,
+      "Time to pay for your next Huzzler month",
+      emailLayout("Your month is up", `<p>Your monthly access has ended. Pay ₦2,500 by bank transfer, USSD or card within ${GRACE_DAYS} days to keep your place on your team. Your progress is saved either way.</p>`, { label: "Pay for next month", url: `${env.APP_URL}/billing` }),
+    );
+    return;
+  }
   await notify(userId, "billing.grace", "Payment didn't go through", `Renew within ${GRACE_DAYS} days to keep your place on your team.`);
   await emailUser(
     userId,
@@ -295,8 +323,28 @@ async function startGrace(userId: string) {
   );
 }
 
+/** Pay-yourself monthly: one reminder 3 days before the month runs out. */
+async function remindManualRenewals() {
+  const soon = new Date(Date.now() + 3 * DAY).toISOString();
+  const { data } = await db.from("user_journey").select("user_id, access_expires_at, status").eq("plan_id", "monthly").in("status", PAID_STATUSES).gt("access_expires_at", new Date().toISOString()).lt("access_expires_at", soon);
+  for (const j of data ?? []) {
+    if (await hasAutoRenewal(j.user_id)) continue;
+    const since = new Date(new Date(j.access_expires_at).getTime() - 10 * DAY).toISOString();
+    const { count } = await db.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", j.user_id).eq("type", "billing.renew_soon").gte("created_at", since);
+    if (count) continue;
+    const day = new Date(j.access_expires_at).toDateString();
+    await notify(j.user_id, "billing.renew_soon", "Your month ends soon", `Your access runs until ${day}. Pay for next month from Billing to keep going.`);
+    await emailUser(
+      j.user_id,
+      "Your Huzzler month ends soon",
+      emailLayout("Your month ends soon", `<p>Your monthly access runs until <b>${day}</b>. Pay ₦2,500 by bank transfer, USSD or card to keep your place on your team.</p>`, { label: "Pay for next month", url: `${env.APP_URL}/billing` }),
+    );
+  }
+}
+
 /** Daily: start grace for expired access, lapse users whose grace ran out. Returns lapsed user ids. */
 export async function runLapseCheck(): Promise<string[]> {
+  await remindManualRenewals().catch((err) => logger.error({ err: String(err) }, "renewal reminders failed"));
   const nowIso = new Date().toISOString();
   const { data: expired } = await db.from("user_journey").select("user_id, grace_until, status").in("status", PAID_STATUSES).lt("access_expires_at", nowIso);
   const lapsed: string[] = [];
@@ -336,7 +384,9 @@ export async function billingSummary(userId: string) {
     db.from("subscriptions").select("status, next_payment_date, cancelled_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     db.from("plans").select("id, name, amount_kobo, interval, access_days"),
   ]);
-  return { plan_id: j.plan_id, status: j.status, access_expires_at: j.access_expires_at, grace_until: j.grace_until, subscription: sub, payments: payments ?? [], plans: plans.data ?? [] };
+  const autoRenews = await hasAutoRenewal(userId);
+  const canRenew = j.plan_id === "monthly" && !autoRenews && Boolean(j.access_expires_at) && new Date(j.access_expires_at!).getTime() - Date.now() < RENEW_WINDOW_DAYS * DAY;
+  return { plan_id: j.plan_id, status: j.status, access_expires_at: j.access_expires_at, grace_until: j.grace_until, subscription: sub, auto_renews: autoRenews, can_renew: canRenew, payments: payments ?? [], plans: plans.data ?? [] };
 }
 
 // ---------------------------------------------------------------------------

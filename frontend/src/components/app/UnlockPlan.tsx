@@ -1,7 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
-import { Award, Briefcase, CreditCard, Lock, Sparkles, Users } from "lucide-react";
+import {
+  Award,
+  Briefcase,
+  CreditCard,
+  Landmark,
+  Lock,
+  RefreshCw,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { api, naira } from "@/lib/api";
 import { Card, CardTitle, ErrorNote, PageHeader } from "@/components/app/ui";
 import { isPaid, testsOpen, useMe } from "@/lib/journey";
@@ -76,8 +85,12 @@ const PLANS = [
 /** Plan choice and Paystack checkout. */
 export function PlanPicker({ title, intro }: { title?: string; intro?: string }) {
   const [plan, setPlan] = useState<"one_time" | "monthly">("one_time");
+  const [method, setMethod] = useState<"transfer" | "card">("transfer");
   const m = useMutation({
-    mutationFn: () => api<{ authorization_url: string }>("/billing/initialize", { body: { plan } }),
+    mutationFn: () =>
+      api<{ authorization_url: string }>("/billing/initialize", {
+        body: plan === "monthly" ? { plan, method } : { plan },
+      }),
     // Paystack's hosted checkout supports card, bank transfer and USSD; the server verifies on return.
     onSuccess: (r) => (window.location.href = r.authorization_url),
   });
@@ -107,6 +120,7 @@ export function PlanPicker({ title, intro }: { title?: string; intro?: string })
           </button>
         ))}
       </div>
+      {plan === "monthly" && <MonthlyMethod value={method} onChange={setMethod} />}
       <p className="mt-4 text-xs text-muted-foreground">
         Pay securely with Paystack by card, bank transfer or USSD. Full refund within 48 hours if
         you haven't started a test since paying or accepted an opportunity.
@@ -141,6 +155,52 @@ export function PaidOnly({ title, children }: { title: string; children: ReactNo
         }
       />
       <UnlockBanner passed={passed} />
+    </div>
+  );
+}
+
+/** Monthly: Paystack only offers card and bank for auto-renewing plans, so paying by hand is the other way. */
+export function MonthlyMethod({
+  value,
+  onChange,
+}: {
+  value: "transfer" | "card";
+  onChange: (v: "transfer" | "card") => void;
+}) {
+  const options = [
+    {
+      id: "transfer" as const,
+      icon: Landmark,
+      title: "Pay each month yourself",
+      body: "Bank transfer, USSD or card. We remind you before each month ends.",
+    },
+    {
+      id: "card" as const,
+      icon: RefreshCw,
+      title: "Renew automatically",
+      body: "Card or bank account, charged every month until you cancel.",
+    },
+  ];
+  return (
+    <div className="mt-4">
+      <div className="mb-2 text-sm font-semibold">How do you want to pay each month?</div>
+      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Monthly payment">
+        {options.map(({ id, icon: Icon, title, body }) => (
+          <button
+            key={id}
+            role="radio"
+            aria-checked={value === id}
+            onClick={() => onChange(id)}
+            className={`flex items-start gap-3 rounded-xl border-2 p-3 text-left transition-all ${value === id ? "border-primary bg-primary/5" : "border-border hover:border-primary/60"}`}
+          >
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--text-color-primary)]" />
+            <span>
+              <span className="block text-sm font-bold">{title}</span>
+              <span className="block text-xs text-muted-foreground">{body}</span>
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
