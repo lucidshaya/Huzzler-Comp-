@@ -6,6 +6,7 @@ import { Card, CardTitle, ErrorNote, fmtDateTime } from "@/components/app/ui";
 import { TableSkeleton } from "@/components/app/Skeleton";
 import { hzToast } from "@/components/app/Toast";
 import { hzPrompt } from "@/components/app/Dialogs";
+import { DailyColumns, HBars, Kpi } from "./charts";
 
 type Home = {
   full_name: string | null;
@@ -74,6 +75,7 @@ export function HomeTab({ go }: { go: (tab: string) => void }) {
           </button>
         ))}
       </div>
+      {data.role === "admin" && <SiteVisits />}
       {seesIds && <IdChecks />}
       {data.role === "admin" && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -106,6 +108,146 @@ export function HomeTab({ go }: { go: (tab: string) => void }) {
     </div>
   );
 }
+
+type Visits =
+  | { ready: false }
+  | {
+      ready: true;
+      today: { visits: number; page_views: number };
+      last7: number;
+      last30: number;
+      page_views_30: number;
+      signed_in_share: number;
+      by_day: Record<string, number>;
+      top_pages: Array<{ label: string; value: number }>;
+      sources: Array<{ label: string; value: number }>;
+      countries: Array<{ label: string; value: number }>;
+      devices: Array<{ label: string; value: number }>;
+    };
+
+const PAGE_NAMES: Record<string, string> = {
+  "/": "Home page",
+  "/auth": "Sign in / sign up",
+  "/begin": "Begin",
+  "/dashboard": "Dashboard",
+  "/for-companies": "For companies",
+  "/certificate": "Certificate",
+  "/opportunities": "Opportunities",
+  "/billing": "Billing",
+  "/u/:username": "Public profiles",
+  "/verify/:id": "Certificate checks",
+};
+const countryName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
+const SOURCES: Array<[RegExp, string]> = [
+  [/(^|\.)google\./, "Google"],
+  [/^(t\.co|x\.com|twitter\.com)$/, "X (Twitter)"],
+  [/instagram\.com$/, "Instagram"],
+  [/(facebook\.com|fb\.com)$/, "Facebook"],
+  [/linkedin\.com$|^lnkd\.in$/, "LinkedIn"],
+  [/(whatsapp\.com|wa\.me)$/, "WhatsApp"],
+  [/tiktok\.com$/, "TikTok"],
+  [/bing\.com$/, "Bing"],
+];
+const sourceName = (host: string) => SOURCES.find(([re]) => re.test(host))?.[1] ?? host;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Site visits over the last 30 days. A visit is one person on one day; page views count every page. */
+function SiteVisits() {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["admin", "visits"],
+    queryFn: () => api<Visits>("/admin/visits"),
+    refetchInterval: 5 * 60_000,
+  });
+  if (isLoading) return <TableSkeleton rows={2} cols={4} />;
+  if (!data) return <ErrorNote error={error} onRetry={() => refetch()} />;
+  if (!data.ready)
+    return (
+      <Card>
+        <CardTitle>Site visits</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Visit counting is installed but its database table isn&apos;t set up yet. Run{" "}
+          <code className="break-all">
+            backend/supabase/migrations/20261223000001_site_visits.sql
+          </code>{" "}
+          in the Supabase SQL editor and visits start showing here.
+        </p>
+      </Card>
+    );
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="site-visits">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="site-visits" className="font-display text-lg font-bold tracking-tight">
+          Site visits
+        </h2>
+        <span className="text-xs text-muted-foreground">
+          One person on one day is one visit · bots and staff pages left out
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi
+          label="Today"
+          value={data.today.visits.toLocaleString()}
+          sub={`${data.today.page_views.toLocaleString()} page views`}
+        />
+        <Kpi label="Last 7 days" value={data.last7.toLocaleString()} sub="visits" />
+        <Kpi
+          label="Last 30 days"
+          value={data.last30.toLocaleString()}
+          sub={`${data.page_views_30.toLocaleString()} page views`}
+        />
+        <Kpi label="Signed in" value={`${data.signed_in_share}%`} sub="of visits in 30 days" />
+      </div>
+      <Card>
+        <CardTitle>Visits per day</CardTitle>
+        <DailyColumns data={data.by_day} label="Visits per day" />
+      </Card>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card>
+          <CardTitle>Most-viewed pages (30 days)</CardTitle>
+          {data.top_pages.length ? (
+            <HBars
+              rows={data.top_pages.map((r) => ({ ...r, label: PAGE_NAMES[r.label] ?? r.label }))}
+            />
+          ) : (
+            <Empty />
+          )}
+        </Card>
+        <Card>
+          <CardTitle>Where visitors come from</CardTitle>
+          {data.sources.length ? (
+            <HBars rows={data.sources.map((r) => ({ ...r, label: sourceName(r.label) }))} />
+          ) : (
+            <Empty />
+          )}
+        </Card>
+        <Card>
+          <CardTitle>Countries</CardTitle>
+          {data.countries.length ? (
+            <HBars rows={data.countries.map((r) => ({ ...r, label: countryName(r.label) }))} />
+          ) : (
+            <Empty />
+          )}
+        </Card>
+        <Card>
+          <CardTitle>Devices</CardTitle>
+          {data.devices.length ? (
+            <HBars rows={data.devices.map((r) => ({ ...r, label: cap(r.label) }))} />
+          ) : (
+            <Empty />
+          )}
+        </Card>
+      </div>
+    </section>
+  );
+}
+
+const Empty = () => <p className="text-sm text-muted-foreground">No visits yet.</p>;
 
 type IdCheck = {
   id: string;

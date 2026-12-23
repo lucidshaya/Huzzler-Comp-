@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -17,6 +18,8 @@ import { HzToaster } from "../components/app/Toast";
 import { DialogHost } from "../components/app/Dialogs";
 import { MaintenanceGate } from "../components/app/Maintenance";
 import { installClientErrorReporting, reportClientError } from "../lib/clientErrors";
+import { Analytics } from "@vercel/analytics/react";
+import { trackVisit } from "../lib/visits";
 
 function NotFoundComponent() {
   return (
@@ -149,6 +152,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => installClientErrorReporting(), []);
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
+  useEffect(() => void trackVisit(pathname), [pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -159,6 +164,8 @@ function RootComponent() {
       <SessionExpiredDialog />
       <DialogHost />
       <HzToaster />
+      {/* Vercel Web Analytics: visits in the Vercel dashboard. Off in local dev. */}
+      {!import.meta.env.DEV && <Analytics />}
     </QueryClientProvider>
   );
 }

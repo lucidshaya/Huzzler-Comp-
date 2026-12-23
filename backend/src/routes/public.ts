@@ -16,6 +16,7 @@ import { verifyCertificate, publicPortfolio } from "../services/certification.js
 import { recordCiResult } from "../services/projects.js";
 import { CompanyRequestInput, submitCompanyRequest } from "../services/companyRequests.js";
 import { AcceptInput, acceptInvite, inviteInfo } from "../services/staff.js";
+import { recordVisit, VisitInput } from "../services/siteVisits.js";
 
 export const publicRouter = Router();
 
@@ -31,6 +32,13 @@ publicRouter.get(
     return { roles: roles.data, archetypes: archetypes.data, compatibility: compat.data, plans: plans.data };
   }),
 );
+
+// Page views for the admin dashboard. Answers at once; a failed count never shows to the visitor.
+publicRouter.post("/visits", h(async (req, res) => {
+  const input = VisitInput.safeParse(req.body);
+  res.status(204).end();
+  if (input.success) await recordVisit(input.data, req.ip ?? "", req.get("user-agent") ?? "", req.get("x-vercel-ip-country") ?? undefined).catch(() => {});
+}));
 
 // Staff invites: open the link from the email, set a username and password.
 publicRouter.get("/invites/:token", h(async (req) => inviteInfo(req.params.token)));

@@ -38,6 +38,7 @@ export function createApp() {
   app.use(["/api/support", "/api/help", "/api/client-errors"], limiter(60_000, 30));
   app.use(["/api/admin/auth", "/api/guardian", "/api/invites"], limiter(15 * 60_000, 20));
   app.use("/api/company-requests", limiter(60 * 60_000, 5));
+  app.use("/api/visits", limiter(60_000, 60));
   app.use("/api/workstation/run", limiter(60_000, 20));
   app.use("/api/calls", limiter(60_000, 40));
   app.use("/api/cv/generate", limiter(60_000, 5));

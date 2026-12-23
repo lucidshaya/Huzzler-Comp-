@@ -54,6 +54,7 @@
     "@tanstack/router-plugin": "^1.168.47",
     "@uiw/codemirror-theme-vscode": "^4.25.12",
     "@uiw/react-codemirror": "^4.25.12",
+    "@vercel/analytics": "^1.6.1",
     "@xyflow/react": "^12.12.1",
     "acorn": "^8.19.0",
     "class-variance-authority": "^0.7.1",

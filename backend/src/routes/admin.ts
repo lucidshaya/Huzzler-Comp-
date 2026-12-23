@@ -24,6 +24,7 @@ import { answerAppeal, listAppeals, resolveGrade, reviewQueue } from "../service
 import { fundPool, grantTokens, paidMembers, poolSummary, updatePrice } from "../services/tokens.js";
 import { createInvite, InviteInput, listInvites, portalFor, resendInvite, revokeInvite, staffHome, STAFF_ROLES } from "../services/staff.js";
 import { aiConfigured, aiProvider } from "../ai/aiClient.js";
+import { visitsSummary } from "../services/siteVisits.js";
 
 // ---------------------------------------------------------------------------
 // Staff sign-in by username. The username -> email mapping stays server-side.
@@ -61,6 +62,8 @@ adminRouter.get("/whoami", staff, h(async (req) => {
 }));
 // Each staff member's own home: the queues that matter for their role.
 adminRouter.get("/home", staff, h(async (req) => staffHome(uid(req), req.user!.appRole)));
+// Site visits (admins only), shown on My dashboard.
+adminRouter.get("/visits", adminOnly, h(async () => visitsSummary()));
 
 // ---------------------------------------------------------------------------
 // Overview: funnel, revenue, AI cost, pass rates
@@ -142,6 +145,18 @@ adminRouter.get(
     if (q) query = query.or(`full_name.ilike.%${q.replace(/[%,()]/g, "")}%,username.ilike.%${q.replace(/[%,()]/g, "")}%`);
     const { data } = await query;
     return (data ?? []).filter((u: any) => !status || u.journey?.status === status);
+  }),
+);
+
+// Totals for the Users tab: every learner account, not just the 100 the list shows.
+adminRouter.get(
+  "/users/summary",
+  staff,
+  h(async () => {
+    const learners = () => db.from("profiles").select("id", { count: "exact", head: true }).is("deleted_at", null).eq("app_role", "user");
+    const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const [all, real, newWeek] = await Promise.all([learners(), learners().eq("is_test", false), learners().eq("is_test", false).gte("created_at", week)]);
+    return { total: all.count ?? 0, real: real.count ?? 0, test: (all.count ?? 0) - (real.count ?? 0), new_7d: newWeek.count ?? 0 };
   }),
 );
 

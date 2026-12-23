@@ -83,6 +83,20 @@ export const SmallBtn = ({
 );
 
 // ---------------------------------------------------------------------------
+function UserTotal({ label, value, sub }: { label: string; value?: number; sub: string }) {
+  return (
+    <div className="card-duo p-4">
+      <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 font-display text-3xl font-bold tabular-nums">
+        {value == null ? "…" : value.toLocaleString()}
+      </div>
+      <div className="text-xs text-muted-foreground">{sub}</div>
+    </div>
+  );
+}
+
 export function UsersTab() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -91,8 +105,22 @@ export function UsersTab() {
     queryKey: ["admin", "users", q, status],
     queryFn: () => api<any[]>(`/admin/users?q=${encodeURIComponent(q)}&status=${status}`),
   });
+  const { data: totals } = useQuery({
+    queryKey: ["admin", "users-summary"],
+    queryFn: () =>
+      api<{ total: number; real: number; test: number; new_7d: number }>("/admin/users/summary"),
+  });
   return (
     <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <UserTotal
+          label="Total users"
+          value={totals?.total}
+          sub={totals ? `${totals.real.toLocaleString()} real · ${totals.test} test accounts` : ""}
+        />
+        <UserTotal label="Real users" value={totals?.real} sub="Test accounts left out" />
+        <UserTotal label="Joined in the last 7 days" value={totals?.new_7d} sub="Real users" />
+      </div>
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-[220px] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
