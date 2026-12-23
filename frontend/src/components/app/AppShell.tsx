@@ -24,7 +24,7 @@ import {
   GraduationCap,
   type LucideIcon,
 } from "lucide-react";
-import { ThemeToggle } from "@/lib/theme";
+import { rememberThemeUnlocked, ThemeToggle, useLightOnly } from "@/lib/theme";
 import { signOut as doSignOut } from "@/lib/supabase";
 import { api } from "@/lib/api";
 import { isPaid, onTeam, roleName, STATUS_LABEL, testsOpen, type Me } from "@/lib/journey";
@@ -99,7 +99,17 @@ const initials = (me: Me) =>
     .slice(0, 2)
     .toUpperCase();
 
+/** Onboarding is done once the tests are passed: from then on the learner picks light or dark. */
+const ONBOARDED = new Set(["TESTS_PASSED", "OFFER_PENDING", "PLACED", "CERTIFIED", "LAPSED"]);
+const onboardingDone = (me: Me) =>
+  me.user.app_role !== "user" ||
+  ONBOARDED.has(me.journey.status) ||
+  me.journey.status.startsWith("PROJECT_");
+
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
+  const themeOpen = onboardingDone(me);
+  useLightOnly(!themeOpen);
+  useEffect(() => rememberThemeUnlocked(themeOpen), [themeOpen]);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);

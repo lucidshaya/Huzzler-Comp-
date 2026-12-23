@@ -1,59 +1,95 @@
 import { useEffect, useState, useCallback } from "react";
 import { Moon, Sun } from "lucide-react";
 
+type Theme = "dark" | "light";
+
+// Light is the default everywhere. Signup, account setup and onboarding are always light;
+// after the onboarding tests the user can switch to dark themselves (saved per browser).
 const KEY = "huzzler-theme";
-const getSavedTheme = () =>
-  (typeof window !== "undefined" && (localStorage.getItem(KEY) as "dark" | "light" | null)) ||
-  "light";
-let globalTheme = getSavedTheme();
-const listeners = new Set<(t: "dark" | "light") => void>();
+/** Set once the learner has finished onboarding, so the next visit doesn't flash light → dark. */
+const UNLOCK_KEY = "huzzler-theme-unlocked";
+const LIGHT_PATHS = ["/auth", "/setup", "/guardian", "/invite"];
 
-function setGlobalTheme(t: "dark" | "light") {
-  globalTheme = t;
+const read = (k: string) => {
   try {
-    localStorage.setItem(KEY, t);
+    return typeof window !== "undefined" ? localStorage.getItem(k) : null;
   } catch {
-    // storage blocked (private mode): theme still applies for this page
+    return null;
   }
-  const root = document.documentElement;
-  if (t === "dark") root.classList.add("dark");
-  else root.classList.remove("dark");
-  listeners.forEach((l) => l(t));
+};
+let saved: Theme = read(KEY) === "dark" ? "dark" : "light";
+let lightOnly = 0; // number of mounted pages that require light
+const listeners = new Set<() => void>();
+
+const effective = (): Theme => (lightOnly > 0 ? "light" : saved);
+
+function apply() {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", effective() === "dark");
+  listeners.forEach((l) => l());
 }
 
-// Initialize theme class on script load to prevent flash
+// Before React mounts: only a learner who has finished onboarding (or staff) starts in dark.
 if (typeof window !== "undefined") {
-  const root = document.documentElement;
-  if (globalTheme === "dark") root.classList.add("dark");
-  else root.classList.remove("dark");
+  const path = window.location.pathname;
+  const staff = path.startsWith("/admin") || path.startsWith("/aipm");
+  const unlocked = staff || read(UNLOCK_KEY) === "1";
+  const light = path === "/" || LIGHT_PATHS.some((p) => path.startsWith(p));
+  document.documentElement.classList.toggle("dark", saved === "dark" && unlocked && !light);
 }
 
-export function useTheme(defaultTheme: "dark" | "light" = "light") {
-  const [theme, setThemeState] = useState<"dark" | "light">(globalTheme);
-
+/** Keeps the page light while `active` (signup, setup, onboarding). The saved choice is kept. */
+export function useLightOnly(active = true) {
   useEffect(() => {
-    const handler = (newTheme: "dark" | "light") => setThemeState(newTheme);
-    listeners.add(handler);
-    handler(globalTheme); // Sync on mount
+    if (!active) return;
+    lightOnly++;
+    apply();
     return () => {
-      listeners.delete(handler);
+      lightOnly--;
+      apply();
+    };
+  }, [active]);
+}
+
+/** Remembers whether this browser's learner may use dark mode, for the first paint next time. */
+export function rememberThemeUnlocked(unlocked: boolean) {
+  try {
+    if (unlocked) localStorage.setItem(UNLOCK_KEY, "1");
+    else localStorage.removeItem(UNLOCK_KEY);
+  } catch {
+    // storage blocked: only the first paint is affected
+  }
+  apply(); // the first paint may have held back a saved dark choice
+}
+
+export function useTheme() {
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    const l = () => rerender((n) => n + 1);
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
     };
   }, []);
 
-  const setTheme = useCallback(
-    (t: "dark" | "light" | ((prev: "dark" | "light") => "dark" | "light")) => {
-      const newTheme = typeof t === "function" ? t(globalTheme) : t;
-      setGlobalTheme(newTheme);
-    },
-    [],
-  );
+  const setTheme = useCallback((t: Theme | ((prev: Theme) => Theme)) => {
+    saved = typeof t === "function" ? t(saved) : t;
+    try {
+      localStorage.setItem(KEY, saved);
+    } catch {
+      // storage blocked (private mode): theme still applies for this page
+    }
+    apply();
+  }, []);
 
   const toggle = useCallback(() => setTheme((t) => (t === "dark" ? "light" : "dark")), [setTheme]);
-  return { theme, toggle, setTheme };
+  /** `theme` is what's on screen; `locked` means this page must stay light. */
+  return { theme: effective(), locked: lightOnly > 0, toggle, setTheme };
 }
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
-  const { theme, toggle } = useTheme();
+  const { theme, toggle, locked } = useTheme();
+  if (locked) return null;
   return (
     <button
       onClick={toggle}

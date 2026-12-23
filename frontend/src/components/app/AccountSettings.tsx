@@ -6,7 +6,7 @@ import { Download, FileCheck2, IdCard, ShieldCheck, Trash2, UserCircle2 } from "
 import { api, uploadFile } from "@/lib/api";
 import { signOut } from "@/lib/supabase";
 import { roleName, useMe } from "@/lib/journey";
-import { ThemeToggle } from "@/lib/theme";
+import { ThemeToggle, useTheme } from "@/lib/theme";
 import { Card, CardTitle, ErrorNote, fmtDate, inputCls, Notice, Pill } from "./ui";
 
 // Profile → Account & privacy (what used to be the Settings page).
@@ -22,6 +22,7 @@ const CONSENT_LABEL: Record<string, string> = {
 
 export function AccountSettings() {
   const { data: me } = useMe();
+  const { locked: themeLocked } = useTheme();
   const qc = useQueryClient();
   const [idState, setIdState] = useState<"idle" | "uploading" | "done">("idle");
   const [idErr, setIdErr] = useState("");
@@ -83,10 +84,12 @@ export function AccountSettings() {
           <Link to="/setup" className="btn-duo-outline !py-2 !px-4 text-sm">
             Edit profile or field
           </Link>
-          <div className="flex items-center gap-2 rounded-xl border border-border px-3">
-            <span className="text-sm font-semibold">Theme</span>
-            <ThemeToggle />
-          </div>
+          {!themeLocked && (
+            <div className="flex items-center gap-2 rounded-xl border border-border px-3">
+              <span className="text-sm font-semibold">Theme</span>
+              <ThemeToggle />
+            </div>
+          )}
         </div>
         <label className="mt-4 flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Portfolio bio</span>

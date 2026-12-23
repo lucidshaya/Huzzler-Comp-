@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLightOnly } from "@/lib/theme";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import heroImg from "@/assets/hero.png";
 import gatewayImg from "@/assets/gateway.png";
@@ -206,16 +207,8 @@ function Header({ onOpenMenu }: { onOpenMenu: () => void }) {
 function Index() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Landing page is always light. Remove the `dark` class if user navigated
-  // here from a dark-mode surface (dashboard/auth/onboarding). Restore on unmount.
-  useEffect(() => {
-    const root = document.documentElement;
-    const wasDark = root.classList.contains("dark");
-    if (wasDark) root.classList.remove("dark");
-    return () => {
-      if (wasDark) root.classList.add("dark");
-    };
-  }, []);
+  // The landing page is always light.
+  useLightOnly();
 
   useEffect(() => {
     if (mobileOpen) {

@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { api, ApiError } from "@/lib/api";
 import { ROLES, useMe, useRefreshMe, hasPaid } from "@/lib/journey";
 import { ErrorNote, Field, inputCls, Notice, Spinner } from "@/components/app/ui";
-import { ThemeToggle } from "@/lib/theme";
+import { useLightOnly } from "@/lib/theme";
 import { HzSelect } from "@/components/app/HzSelect";
 import { tutorialSeen } from "@/lib/tutorial";
 
@@ -29,6 +29,7 @@ function ageFrom(dob: string) {
 }
 
 function Setup() {
+  useLightOnly();
   const navigate = useNavigate();
   const [authed, setAuthed] = useState<boolean | null>(null);
   useEffect(() => {
@@ -64,7 +65,6 @@ function Setup() {
       />
       <header className="relative mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
         <img src="/huzzler-mark.svg" alt="Huzzler" className="h-9 w-9" />
-        <ThemeToggle />
       </header>
       <main className="relative flex flex-1 items-center justify-center px-5 pb-16 pt-4">
         <div className={`w-full ${step === "field" ? "max-w-3xl" : "max-w-xl"}`}>

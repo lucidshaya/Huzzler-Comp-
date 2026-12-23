@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLightOnly } from "@/lib/theme";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Eye, EyeOff, Github, MailCheck } from "lucide-react";
 import { ButtonSpinner } from "@/components/app/Loader";
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/auth")({
 type Mode = "signup" | "login" | "reset";
 
 function AuthPage() {
+  useLightOnly();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>(search.mode ?? "login");
