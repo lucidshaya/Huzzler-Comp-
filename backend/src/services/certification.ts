@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import PDFDocument from "pdfkit";
 import { db, must, ok } from "../lib/supabase.js";
 import { env } from "../config/env.js";
 import { notify } from "../lib/notify.js";
@@ -8,6 +7,7 @@ import { MIN_PEER_REVIEWS_FOR_CERT, PROJECT_PASS_MARK, PROJECT_LEVELS } from "..
 import { round2 } from "../domain/grading.js";
 import { PORTFOLIO_SUMMARY } from "../content/templates.js";
 import { getJourney, transition } from "./journey.js";
+import { renderCertificatePdf } from "./certificatePdf.js";
 
 export async function certificationStatus(userId: string) {
   const { data: results } = await db.from("project_results").select("project_instance_id, total, passed, peer_review_count, project:project_instance_id(level, team_id)").eq("user_id", userId);
@@ -73,21 +73,8 @@ export async function issueCertificate(userId: string) {
 
 async function renderPdf(p: { name: string; role: string; code: string; scores: Record<string, number | null> }): Promise<Buffer> {
   const { data: role } = await db.from("roles").select("name").eq("id", p.role).single();
-  const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: 60 });
-  const chunks: Buffer[] = [];
-  doc.on("data", (c) => chunks.push(c));
-  const done = new Promise<Buffer>((res) => doc.on("end", () => res(Buffer.concat(chunks))));
-  doc.rect(20, 20, doc.page.width - 40, doc.page.height - 40).lineWidth(3).stroke("#1cb0f6");
-  doc.fontSize(14).fillColor("#58cc02").text("HUZZLER", { align: "center" });
-  doc.moveDown(1.5).fontSize(36).fillColor("#222").text("Certificate of Experience", { align: "center" });
-  doc.moveDown(1).fontSize(14).fillColor("#555").text("This certifies that", { align: "center" });
-  doc.moveDown(0.5).fontSize(30).fillColor("#111").text(p.name, { align: "center" });
-  doc.moveDown(0.5).fontSize(14).fillColor("#555").text(`completed Huzzler's ${role?.name ?? p.role} track: onboarding assessments and five team projects, including a full software product built and shipped with a real team.`, { align: "center" });
-  const avg = round2(Object.values(p.scores).reduce((a: number, b) => a + Number(b ?? 0), 0) / 5);
-  doc.moveDown(1).fontSize(12).text(`Average project score: ${avg}%   ·   Issued ${new Date().toDateString()}`, { align: "center" });
-  doc.moveDown(2).fontSize(11).fillColor("#1cb0f6").text(`Verify: ${env.APP_URL}/verify/${p.code}   ·   ID ${p.code}`, { align: "center" });
-  doc.end();
-  return done;
+  const average = round2(Object.values(p.scores).reduce((a: number, b) => a + Number(b ?? 0), 0) / 5);
+  return renderCertificatePdf({ name: p.name, roleName: role?.name ?? p.role, code: p.code, average, issuedAt: new Date(), verifyUrl: `${env.APP_URL}/verify/${p.code}` });
 }
 
 /** Template-generated portfolio entries (the user can edit them). No AI. */

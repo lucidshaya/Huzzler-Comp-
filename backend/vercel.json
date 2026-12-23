@@ -6,7 +6,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "{dist/content/rubrics/**,node_modules/sql.js/dist/sql-wasm-inline.js,node_modules/@jitl/quickjs-singlefile-cjs-release-sync/dist/**}"
+      "includeFiles": "{dist/content/rubrics/**,dist/content/fonts/**,node_modules/sql.js/dist/sql-wasm-inline.js,node_modules/@jitl/quickjs-singlefile-cjs-release-sync/dist/**}"
     }
   },
   "rewrites": [

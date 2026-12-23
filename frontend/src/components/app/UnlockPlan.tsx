@@ -138,7 +138,16 @@ export function PlanPicker({ title, intro }: { title?: string; intro?: string })
 }
 
 /** Pages a plan unlocks: anyone without one sees what's locked and how to unlock it. */
-export function PaidOnly({ title, children }: { title: string; children: ReactNode }) {
+export function PaidOnly({
+  title,
+  children,
+  preview,
+}: {
+  title: string;
+  children: ReactNode;
+  /** Shown under the banner while locked, e.g. a sample of what the page unlocks. */
+  preview?: ReactNode;
+}) {
   const { data: me } = useMe();
   if (!me) return null;
   if (isPaid(me) || me.journey.status === "LAPSED") return <>{children}</>;
@@ -155,6 +164,7 @@ export function PaidOnly({ title, children }: { title: string; children: ReactNo
         }
       />
       <UnlockBanner passed={passed} />
+      {preview}
     </div>
   );
 }

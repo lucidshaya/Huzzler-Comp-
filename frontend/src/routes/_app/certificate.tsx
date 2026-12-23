@@ -12,7 +12,7 @@ import { hzToast } from "@/components/app/Toast";
 export const Route = createFileRoute("/_app/certificate")({
   head: () => ({ meta: [{ title: "Certificate · Huzzler" }] }),
   component: () => (
-    <PaidOnly title="Certificate">
+    <PaidOnly title="Certificate" preview={<CertificateSample />}>
       <Certificate />
     </PaidOnly>
   ),
@@ -104,6 +104,8 @@ function Certificate() {
         </div>
       )}
 
+      {!code && <CertificateSample />}
+
       <section className="flex flex-col gap-5" aria-labelledby="req-projects">
         <div>
           <h2 id="req-projects" className="font-display text-xl font-bold tracking-tight">
@@ -185,6 +187,38 @@ function Certificate() {
 
       {code && <Opportunities open={me.profile.open_to_opportunities} />}
     </div>
+  );
+}
+
+/** An example certificate, drawn by the same code that makes real ones (made-up name). */
+function CertificateSample() {
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="cert-sample">
+      <div>
+        <h2 id="cert-sample" className="font-display text-xl font-bold tracking-tight">
+          What your certificate looks like
+        </h2>
+        <p className="mt-1 text-[15px] text-muted-foreground">
+          An example. Yours shows your name, your track, your average project score and its own
+          verification code. Anyone can scan the QR code to check it&apos;s genuine.
+        </p>
+      </div>
+      <a
+        href="/certificate-sample.jpg"
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition hover:shadow-md"
+      >
+        <img
+          src="/certificate-sample.jpg"
+          alt="Example Huzzler certificate of experience for Ada Obi, Software Engineer track, with an average project score of 82.6%, a five-piece puzzle for the five team projects and a QR code to verify it."
+          width={1600}
+          height={1131}
+          loading="lazy"
+          className="block h-auto w-full"
+        />
+      </a>
+    </section>
   );
 }
 
