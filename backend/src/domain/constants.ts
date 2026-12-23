@@ -68,3 +68,6 @@ export const PROJECT_LEVELS = [
   { level: 4, name: "Launch a product slice", days: 21 },
   { level: 5, name: "Capstone: full software build", days: 35 },
 ] as const;
+
+/** Tokens added to the wallet with every plan payment (one-time once, monthly each month). */
+export const PLAN_TOKENS = 1500;

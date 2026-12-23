@@ -1,6 +1,6 @@
 export const CALL_FREE_MINUTES = 5; // per learner per week, from Monday 00:00 UTC
 export const CALL_MAX_MINUTES = 15;
-export const CALL_DEFAULT_COST = 2; // tokens a minute; admins change it in Tokens (token_prices.voice_call)
+export const CALL_DEFAULT_COST = 50; // tokens a minute; admins change it in Tokens (token_prices.voice_call)
 
 /** Minutes started so far, counting the current one, up to the limit. */
 export function minutesStarted(startedAt: string | Date, now = Date.now()): number {

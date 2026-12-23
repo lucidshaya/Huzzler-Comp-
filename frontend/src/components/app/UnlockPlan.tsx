@@ -70,7 +70,7 @@ const PLANS = [
     name: "One-time",
     kobo: 500000,
     per: "once",
-    note: "Full journey to certification. 6 months of access.",
+    note: "Full journey to certification. 6 months of access. Includes 1,500 tokens.",
     badge: "Best value",
   },
   {
@@ -78,7 +78,7 @@ const PLANS = [
     name: "Monthly",
     kobo: 250000,
     per: "/ month",
-    note: "Same features while active. Cancel any time.",
+    note: "Same features while active. 1,500 tokens every month you pay.",
   },
 ];
 

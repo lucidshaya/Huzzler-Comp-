@@ -5,14 +5,14 @@ import { logger } from "../lib/logger.js";
 import { audit } from "../lib/audit.js";
 import { notify, emailUser, emailLayout } from "../lib/notify.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
-import { GRACE_DAYS, REFUND_WINDOW_HOURS } from "../domain/constants.js";
+import { GRACE_DAYS, PLAN_TOKENS, REFUND_WINDOW_HOURS } from "../domain/constants.js";
 import { isPaid, PAID_STATUSES, paymentDue } from "../domain/journey.js";
 import { paystack, PaystackError, type PaystackTransaction } from "./paystack.js";
 import { HttpError } from "../lib/errors.js";
 import { getJourney, transition } from "./journey.js";
 import { getProfile } from "./profile.js";
 import { enqueue } from "../jobs/queue.js";
-import { applyTokenCharge, isTokenReference, verifyTokenPurchase } from "./tokens.js";
+import { applyTokenCharge, creditTokens, isTokenReference, verifyTokenPurchase } from "./tokens.js";
 
 type PlanId = "one_time" | "monthly";
 const DAY = 86_400_000;
@@ -187,6 +187,14 @@ export async function applySuccessfulCharge(tx: PaystackTransaction, via: "verif
     for (const s of subs ?? []) await cancelSubscriptionRow(s).catch((err) => logger.error({ err }, "upgrade: subscription disable failed"));
   }
 
+  // Every plan payment comes with tokens (runs once per payment: the update above is the guard).
+  const tokensAdded = await creditTokens(userId, PLAN_TOKENS, "grant", `Included with your ${plan.name} plan`, `plan_${tx.reference}`)
+    .then(() => true)
+    .catch((err) => {
+      logger.error({ err: String(err), reference: tx.reference }, "plan tokens not credited");
+      return false;
+    });
+
   // Passed the free tests before paying: opportunities can go out now.
   if (j.status === "TESTS_PASSED") await enqueue("generate_offers", { userId });
 
@@ -196,7 +204,8 @@ export async function applySuccessfulCharge(tx: PaystackTransaction, via: "verif
       : j.status === "PAYMENT_PENDING" || j.status === "TESTING" || j.status === "TESTS_FAILED"
         ? "Finish your onboarding tests to get your opportunities."
         : "You're all set.";
-  await notify(userId, "payment.success", "Payment received", `Your ${plan.name} plan is active. ${next}`);
+  const tokenLine = tokensAdded ? ` ${PLAN_TOKENS.toLocaleString("en-NG")} tokens have been added to your account.` : "";
+  await notify(userId, "payment.success", "Payment received", `Your ${plan.name} plan is active.${tokenLine} ${next}`);
   void emailUser(userId, "Your Huzzler receipt", receiptHtml(plan.name, plan.amount_kobo, tx.reference, tx.paid_at));
   return { applied: true };
 }

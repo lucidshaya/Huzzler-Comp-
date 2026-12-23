@@ -63,8 +63,9 @@ const SECTIONS: LegalSection[] = [
             Billing.
           </li>
           <li>
-            Tokens for Workstation tools can be bought separately. Tokens have no cash value and
-            can't be transferred.
+            Every plan payment adds 1,500 tokens for Workstation tools and calls (the one-time plan
+            once, the monthly plan each month you pay). More tokens can be bought separately. Tokens
+            have no cash value and can't be transferred.
           </li>
         </ul>
         <p>
