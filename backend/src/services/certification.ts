@@ -8,6 +8,7 @@ import { round2 } from "../domain/grading.js";
 import { PORTFOLIO_SUMMARY } from "../content/templates.js";
 import { getJourney, transition } from "./journey.js";
 import { renderCertificatePdf } from "./certificatePdf.js";
+import { exactLike } from "../lib/safety.js";
 
 export async function certificationStatus(userId: string) {
   const { data: results } = await db.from("project_results").select("project_instance_id, total, passed, peer_review_count, project:project_instance_id(level, team_id)").eq("user_id", userId);
@@ -106,7 +107,7 @@ export async function verifyCertificate(code: string) {
 }
 
 export async function publicPortfolio(username: string) {
-  const { data: profile } = await db.from("profiles").select("id, full_name, username, bio, role_id, avatar_url, deleted_at").ilike("username", username).maybeSingle();
+  const { data: profile } = await db.from("profiles").select("id, full_name, username, bio, role_id, avatar_url, deleted_at").ilike("username", exactLike(username)).maybeSingle();
   if (!profile || profile.deleted_at) return null;
   const [{ data: items }, { data: cert }, { data: role }, { data: activity }] = await Promise.all([
     db.from("portfolio_items").select("title, summary, links, created_at").eq("user_id", profile.id).eq("visible", true).order("created_at"),

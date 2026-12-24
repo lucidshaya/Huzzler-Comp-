@@ -25,18 +25,32 @@ import { fundPool, grantTokens, paidMembers, poolSummary, updatePrice } from "..
 import { createInvite, InviteInput, listInvites, portalFor, resendInvite, revokeInvite, staffHome, STAFF_ROLES } from "../services/staff.js";
 import { aiConfigured, aiProvider } from "../ai/aiClient.js";
 import { visitsSummary } from "../services/siteVisits.js";
+import { exactLike } from "../lib/safety.js";
 
 // ---------------------------------------------------------------------------
 // Staff sign-in by username. The username -> email mapping stays server-side.
 // ---------------------------------------------------------------------------
 export const adminAuthRouter = Router();
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const MAX_FAILS_PER_ACCOUNT = 5;
+const MAX_FAILS_PER_IP = 20;
 adminAuthRouter.post(
   "/login",
   h(async (req) => {
     const { username, password } = parse(z.object({ username: z.string().min(3).max(64), password: z.string().min(6).max(200) }), req.body);
     const fail = new HttpError(401, "Invalid username or password");
-    const { data: profile } = await db.from("profiles").select("id, app_role").ilike("username", username).maybeSingle();
-    if (!profile || profile.app_role === "user") throw fail;
+    // Guessing limits kept in the database, so they hold across every server instance.
+    const since = new Date(Date.now() - LOGIN_WINDOW_MS).toISOString();
+    const locked = new HttpError(429, "Too many failed sign-ins. Wait 15 minutes and try again.", "LOGIN_LOCKED");
+    const { count: ipFails } = await db.from("audit_logs").select("id", { count: "exact", head: true }).eq("action", "admin.login_failed").eq("ip", req.ip ?? "").gte("created_at", since);
+    if ((ipFails ?? 0) >= MAX_FAILS_PER_IP) throw locked;
+    const { data: profile } = await db.from("profiles").select("id, app_role").ilike("username", exactLike(username)).maybeSingle();
+    if (!profile || profile.app_role === "user") {
+      await audit(null, "admin.login_failed", "username", null, { username: username.slice(0, 64) }, req.ip);
+      throw fail;
+    }
+    const { count: accountFails } = await db.from("audit_logs").select("id", { count: "exact", head: true }).eq("action", "admin.login_failed").eq("actor_id", profile.id).gte("created_at", since);
+    if ((accountFails ?? 0) >= MAX_FAILS_PER_ACCOUNT) throw locked;
     const { data: u } = await db.auth.admin.getUserById(profile.id);
     if (!u.user?.email) throw fail;
     const { data, error } = await anon.auth.signInWithPassword({ email: u.user.email, password });
@@ -267,7 +281,7 @@ adminRouter.post(
       const { data } = await db.rpc("user_id_by_email", { p_email: b.identifier.toLowerCase() });
       id = (data as string | null) ?? null;
     } else {
-      const { data } = await db.from("profiles").select("id").ilike("username", b.identifier.replace(/^@/, "")).maybeSingle();
+      const { data } = await db.from("profiles").select("id").ilike("username", exactLike(b.identifier.replace(/^@/, ""))).maybeSingle();
       id = data?.id ?? null;
     }
     if (!id) throw notFound("No account with that username or email. Ask them to sign up first.");

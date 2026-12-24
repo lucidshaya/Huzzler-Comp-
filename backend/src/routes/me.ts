@@ -19,6 +19,7 @@ import { removeMember } from "../services/teams.js";
 import { cancelSubscription } from "../services/payments.js";
 import { clearAuthCache } from "../middleware/auth.js";
 import { identity } from "../services/identity.js";
+import { isOwnPath } from "../lib/safety.js";
 
 export const meRouter = Router();
 
@@ -96,7 +97,7 @@ meRouter.post("/identity/upload-url", h(async (req) => {
 }));
 meRouter.post("/identity/submitted", h(async (req) => {
   const { path } = parse(z.object({ path: z.string() }), req.body);
-  if (!path.startsWith(`${uid(req)}/identity/`)) throw new Error("bad path");
+  if (!isOwnPath(uid(req), path, "identity")) throw forbidden("Invalid file.");
   // A new upload replaces any check still waiting.
   await db.from("reports").update({ status: "dismissed" }).eq("target_type", "identity_check").eq("target_id", uid(req)).eq("status", "open");
   await db.from("reports").insert({ reporter_id: uid(req), target_type: "identity_check", target_id: uid(req), reason: path });

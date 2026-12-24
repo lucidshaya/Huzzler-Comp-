@@ -20,6 +20,7 @@ import { checkSimilarity } from "./integrity.js";
 import { enqueue } from "../jobs/queue.js";
 import { audit } from "../lib/audit.js";
 import { pmWindowOver, reviewTeamProject, type TeamReview } from "./teamReview.js";
+import { isOwnPath } from "../lib/safety.js";
 
 const DAY = 86_400_000;
 
@@ -268,7 +269,7 @@ export async function submitDeliverable(userId: string, taskId: string, input: {
   if (task.assignee_id !== userId) throw forbidden("Only the assignee can submit this task.");
   if (task.project.status !== "active") throw conflict("This project is closed.");
   if (!input.ai_declaration) throw badRequest("Please confirm the work is your own.", "DECLARATION_REQUIRED");
-  for (const p of input.file_paths) if (!p.startsWith(`${userId}/`)) throw forbidden("Invalid file");
+  for (const p of input.file_paths) if (!isOwnPath(userId, p)) throw forbidden("Invalid file");
   const d = must(
     await db.from("deliverables").insert({ task_id: taskId, project_instance_id: task.project_instance_id, user_id: userId, content: input.content, links: input.links, file_paths: input.file_paths, ai_declaration: true, status: "grading" }).select().single(),
     "deliverable",

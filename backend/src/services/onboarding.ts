@@ -15,6 +15,7 @@ import { enqueue } from "../jobs/queue.js";
 import { gradeSubjectWithAi } from "./aiGrading.js";
 import { LANG as LANG_IDS, runHiddenTests, runInSandbox, runJsLocally, runSql, sandboxConfigured, SandboxUnavailableError } from "./sandbox.js";
 import { checkSimilarity } from "./integrity.js";
+import { isOwnPath } from "../lib/safety.js";
 
 const DAY = 86_400_000;
 const LATE_GRACE_MS = 2 * 60_000;
@@ -367,7 +368,7 @@ function runTextChecks(text: string, checks: { min_words?: number; max_words?: n
 
 /** Loads the candidate's uploaded design (UI/UX T3) for multimodal review. Only their own files. */
 async function loadImage(userId: string, path?: string) {
-  if (!path || !path.startsWith(`${userId}/`)) return undefined;
+  if (!isOwnPath(userId, path)) return undefined;
   const { data } = await db.storage.from("submissions").download(path);
   if (!data || data.size > 5 * 1024 * 1024) return undefined;
   const ext = path.split(".").pop()?.toLowerCase();

@@ -39,6 +39,7 @@ export function createApp() {
   app.use(["/api/admin/auth", "/api/guardian", "/api/invites"], limiter(15 * 60_000, 20));
   app.use("/api/company-requests", limiter(60 * 60_000, 5));
   app.use("/api/visits", limiter(60_000, 60));
+  app.use("/api/csp-report", limiter(60_000, 30));
   app.use("/api/workstation/run", limiter(60_000, 20));
   app.use("/api/calls", limiter(60_000, 40));
   app.use("/api/cv/generate", limiter(60_000, 5));
@@ -49,6 +50,11 @@ export function createApp() {
     const started = Date.now();
     const { error } = await db.from("plans").select("id").limit(1);
     res.status(error ? 503 : 200).json({ ok: !error, db: error ? "down" : "up", ms: Date.now() - started });
+  });
+  // API answers carry personal data: never let a browser or shared cache keep a copy.
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
   });
   app.use("/api", publicRouter);
   app.use("/api/admin/auth", adminAuthRouter);

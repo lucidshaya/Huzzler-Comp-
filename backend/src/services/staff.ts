@@ -7,6 +7,7 @@ import { audit } from "../lib/audit.js";
 import { emailLayout, escapeHtml, sendEmail } from "../lib/notify.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { clearAuthCache } from "../middleware/auth.js";
+import { exactLike } from "../lib/safety.js";
 
 // Staff invites: an admin types an email and a role; the person gets a link, sets their name,
 // username and password, and lands in their own dashboard. No Huzzler account needed beforehand.
@@ -63,7 +64,7 @@ export async function createInvite(actorId: string, input: z.infer<typeof Invite
     if (p && p.app_role !== "user") throw conflict("That person is already on the staff. Change their role in the list below.");
   }
   // A new invite to the same address replaces the old one.
-  await db.from("staff_invites").update({ status: "revoked" }).ilike("email", input.email).eq("status", "pending");
+  await db.from("staff_invites").update({ status: "revoked" }).ilike("email", exactLike(input.email)).eq("status", "pending");
   const token = crypto.randomBytes(32).toString("base64url");
   const row = must(
     await db
@@ -134,7 +135,7 @@ export async function acceptInvite(token: string, input: z.infer<typeof AcceptIn
   } else {
     if (!input.full_name || !input.username) throw badRequest("Add your full name and a username.");
     if (input.password.length < 8) throw badRequest("Use a password of at least 8 characters.");
-    const { data: taken } = await db.from("profiles").select("id").ilike("username", input.username).maybeSingle();
+    const { data: taken } = await db.from("profiles").select("id").ilike("username", exactLike(input.username)).maybeSingle();
     if (taken) throw conflict("That username is taken. Try another.", "USERNAME_TAKEN");
     const { data, error } = await db.auth.admin.createUser({ email: inv.email, password: input.password, email_confirm: true, user_metadata: { full_name: input.full_name } });
     if (error || !data.user) throw badRequest(error?.message ?? "Couldn't create the account.");
@@ -150,7 +151,7 @@ export async function acceptInvite(token: string, input: z.infer<typeof AcceptIn
   if (!username) {
     // Staff sign in with a username, so an existing account without one gets one now.
     const wanted = input.username ?? `${inv.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 18)}_${crypto.randomBytes(2).toString("hex")}`;
-    const { data: taken } = await db.from("profiles").select("id").ilike("username", wanted).neq("id", userId).maybeSingle();
+    const { data: taken } = await db.from("profiles").select("id").ilike("username", exactLike(wanted)).neq("id", userId).maybeSingle();
     if (taken) throw conflict("That username is taken. Try another.", "USERNAME_TAKEN");
     username = wanted;
   }

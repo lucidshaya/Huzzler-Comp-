@@ -17,6 +17,7 @@ import { recordCiResult } from "../services/projects.js";
 import { CompanyRequestInput, submitCompanyRequest } from "../services/companyRequests.js";
 import { AcceptInput, acceptInvite, inviteInfo } from "../services/staff.js";
 import { recordVisit, VisitInput } from "../services/siteVisits.js";
+import { audit } from "../lib/audit.js";
 
 export const publicRouter = Router();
 
@@ -39,6 +40,42 @@ publicRouter.post("/visits", h(async (req, res) => {
   res.status(204).end();
   if (input.success) await recordVisit(input.data, req.ip ?? "", req.get("user-agent") ?? "", req.get("x-vercel-ip-country") ?? undefined).catch(() => {});
 }));
+
+// Content-Security-Policy reports from browsers (the website's policy runs in report-only mode
+// first). Only the page path and the blocked site are kept: full URLs can carry reset tokens.
+const seenCsp = new Map<string, number>();
+const cspPart = (u: unknown) => {
+  if (typeof u !== "string" || !u) return "";
+  try {
+    const url = new URL(u);
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return u.slice(0, 40); // "inline", "eval", "data", "blob"
+  }
+};
+const pagePath = (u: unknown) => {
+  try {
+    return typeof u === "string" ? new URL(u).pathname.slice(0, 120) : "";
+  } catch {
+    return "";
+  }
+};
+publicRouter.post("/csp-report", express.json({ type: ["application/csp-report", "application/reports+json", "application/json"], limit: "20kb" }), (req, res) => {
+  res.status(204).end();
+  const items: any[] = Array.isArray(req.body) ? req.body.map((r: any) => r?.body ?? r) : [req.body?.["csp-report"] ?? req.body];
+  for (const r of items.slice(0, 5)) {
+    if (!r || typeof r !== "object") continue;
+    const directive = String(r["effective-directive"] ?? r.effectiveDirective ?? r["violated-directive"] ?? "").split(" ")[0].slice(0, 40);
+    const blocked = cspPart(r["blocked-uri"] ?? r.blockedURL);
+    const page = pagePath(r["document-uri"] ?? r.documentURL);
+    const key = `${directive}|${blocked}|${page}`;
+    // One row per kind of violation per hour per server instance, so a common one can't flood the log.
+    if ((seenCsp.get(key) ?? 0) > Date.now() - 3_600_000) continue;
+    seenCsp.set(key, Date.now());
+    if (seenCsp.size > 500) seenCsp.delete(seenCsp.keys().next().value!);
+    void audit(null, "security.csp_report", "page", null, { directive, blocked, page, mode: r.disposition ?? null }, req.ip);
+  }
+});
 
 // Staff invites: open the link from the email, set a username and password.
 publicRouter.get("/invites/:token", h(async (req) => inviteInfo(req.params.token)));

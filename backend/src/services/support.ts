@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 import { audit } from "../lib/audit.js";
 import { notify, notifyStaff, sendEmail, emailUser, emailLayout, escapeHtml, later } from "../lib/notify.js";
 import { badRequest, forbidden, HttpError, notFound } from "../lib/errors.js";
+import { isOwnPath } from "../lib/safety.js";
 
 export const SUPPORT_CATEGORIES = ["bug", "payment", "account", "tests", "team", "grading", "other"] as const;
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
@@ -24,7 +25,7 @@ export async function screenshotUploadUrl(userId: string, ext: string) {
 
 function assertOwnAttachment(userId: string, path?: string | null) {
   if (!path) return null;
-  if (!path.startsWith(`${userId}/support/`) || path.includes("..")) throw forbidden("Invalid attachment.");
+  if (!isOwnPath(userId, path, "support")) throw forbidden("Invalid attachment.");
   return path;
 }
 

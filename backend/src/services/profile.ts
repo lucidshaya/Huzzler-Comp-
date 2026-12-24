@@ -7,6 +7,7 @@ import { atLeast, hasPaidAccess } from "../domain/journey.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { getJourney, transition, advanceTo } from "./journey.js";
 import { sendEmail, emailLayout, escapeHtml } from "../lib/notify.js";
+import { exactLike } from "../lib/safety.js";
 
 export async function getProfile(userId: string) {
   return must(await db.from("profiles").select("*").eq("id", userId).single(), "profile");
@@ -24,7 +25,7 @@ export async function completeProfile(
   const age = checkAge(new Date(input.dob));
   if (!age.allowed) throw badRequest(age.reason, "AGE_BLOCKED");
 
-  const { data: taken } = await db.from("profiles").select("id").ilike("username", input.username).neq("id", userId).maybeSingle();
+  const { data: taken } = await db.from("profiles").select("id").ilike("username", exactLike(input.username)).neq("id", userId).maybeSingle();
   if (taken) throw conflict("That username is taken.", "USERNAME_TAKEN");
 
   const phoneChanged = current.phone !== input.phone;
